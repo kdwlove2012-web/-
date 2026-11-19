@@ -1,0 +1,3625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>TETRIS 클라이언트</title>
+<style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+        background: #070b14; color: #f0e6d2;
+        font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+        user-select: none;
+    }
+
+    /* =========================================================
+       공통 화면 전환 & 스크롤바
+    ========================================================= */
+    .screen {
+        position: fixed; inset: 0; width: 100%; height: 100%;
+        display: none; flex-direction: column; z-index: 10;
+    }
+    .screen.active { display: flex; }
+
+    .nice-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c89b3c rgba(10,16,30,0.6); }
+    .nice-scroll::-webkit-scrollbar { width: 6px; }
+    .nice-scroll::-webkit-scrollbar-track { background: rgba(10,16,30,0.4); }
+    .nice-scroll::-webkit-scrollbar-thumb { background: #c89b3c; border-radius: 3px; }
+
+    /* =========================================================
+       [화면 1] TFT 스타일 풀스크린 로비
+    ========================================================= */
+    #lobby-screen {
+        background: radial-gradient(circle at 50% 42%, #1b244d 0%, #0d132b 55%, #070b16 100%);
+    }
+    #lobby-bg-canvas {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        pointer-events: none; z-index: 0;
+    }
+    .lobby-bottom-mist {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 22%;
+        background: linear-gradient(to top, rgba(130, 185, 255, 0.24) 0%, rgba(56, 98, 180, 0.1) 48%, transparent 100%);
+        pointer-events: none; z-index: 2;
+    }
+
+    /* 상단 바 */
+    #lobby-topbar, .subscreen-topbar {
+        position: relative; z-index: 5;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 20px;
+        background: linear-gradient(180deg, rgba(6, 10, 20, 0.88) 0%, rgba(6, 10, 20, 0.2) 100%);
+        border-bottom: 1px solid rgba(200, 155, 60, 0.18);
+        flex-shrink: 0;
+    }
+    .profile-cluster {
+        display: flex; align-items: center; gap: 12px; cursor: pointer;
+        padding: 4px 10px 4px 4px; border-radius: 999px;
+        transition: background 0.2s ease;
+    }
+    .profile-cluster:hover { background: rgba(255, 255, 255, 0.06); }
+
+    .avatar-ring {
+        width: 48px; height: 48px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 24px; background: #101930;
+        border: 2.5px solid #c89b3c;
+        box-shadow: 0 0 14px rgba(200, 155, 60, 0.45);
+        flex-shrink: 0; transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .avatar-ring.border-gold { border-color: #e4ba59; box-shadow: 0 0 14px rgba(228, 186, 89, 0.55); }
+    .avatar-ring.border-cyan { border-color: #38f2ff; box-shadow: 0 0 16px rgba(56, 242, 255, 0.7); }
+    .avatar-ring.border-emerald { border-color: #2ee88a; box-shadow: 0 0 16px rgba(46, 232, 138, 0.7); }
+    .avatar-ring.border-mythic { border-color: #d946ef; box-shadow: 0 0 18px rgba(217, 70, 239, 0.85), inset 0 0 10px rgba(250, 204, 21, 0.5); }
+
+    .profile-meta { display: flex; flex-direction: column; gap: 2px; }
+    .profile-name-row { display: flex; align-items: baseline; gap: 5px; }
+    #lobby-nickname { font-size: 15px; font-weight: 800; color: #f7eed6; letter-spacing: 0.3px; }
+    #lobby-tag { font-size: 11px; color: #8c9bb8; font-weight: 600; }
+    .profile-tier-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d8c79a; font-weight: 700; }
+    .tier-svg-wrap { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 18px; }
+
+    .top-right-bar { display: flex; align-items: center; gap: 8px; }
+    .currency-pill {
+        display: flex; align-items: center; gap: 6px;
+        background: rgba(12, 20, 38, 0.85);
+        border: 1px solid rgba(200, 155, 60, 0.45);
+        border-radius: 999px; padding: 6px 13px;
+        font-size: 13px; font-weight: 800; color: #ffe49c;
+        cursor: pointer; transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .currency-pill:hover { transform: translateY(-1px); border-color: #f6e09c; box-shadow: 0 0 12px rgba(246, 224, 156, 0.3); }
+    .currency-pill.mythic { border-color: rgba(217, 70, 239, 0.55); color: #f5b8ff; }
+    .currency-pill.mythic:hover { border-color: #f0abfc; box-shadow: 0 0 12px rgba(217, 70, 239, 0.45); }
+
+    .top-icon-btn {
+        width: 36px; height: 36px; border-radius: 50%;
+        border: 1px solid rgba(200, 155, 60, 0.38);
+        background: rgba(13, 21, 38, 0.82); color: #f0e6d2;
+        font-size: 16px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: transform 0.15s, background 0.2s, border-color 0.2s;
+    }
+    .top-icon-btn:hover { background: rgba(40, 58, 98, 0.9); border-color: #f6e09c; transform: translateY(-1px); }
+
+    /* 로비 메인 3단 레이아웃 */
+    #lobby-main {
+        position: relative; z-index: 4; flex: 1; min-height: 0;
+        display: flex; align-items: stretch; justify-content: space-between;
+        padding: 16px 24px 22px; gap: 16px;
+    }
+
+    /* 좌측 패널 */
+    #lobby-left {
+        width: 248px; flex-shrink: 0;
+        display: flex; flex-direction: column; justify-content: flex-start; gap: 18px;
+        padding-top: 12px;
+    }
+    .battlepass-card {
+        position: relative; overflow: hidden;
+        background: linear-gradient(135deg, rgba(46, 30, 92, 0.92) 0%, rgba(20, 28, 62, 0.92) 100%);
+        border: 1.5px solid rgba(154, 120, 255, 0.55);
+        border-radius: 12px; padding: 12px 14px; cursor: pointer;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .battlepass-card:hover { transform: translateY(-2px); border-color: #c4b5fd; box-shadow: 0 10px 28px rgba(124, 58, 237, 0.35); }
+    .bp-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .bp-title { font-size: 12px; font-weight: 800; color: #ddd6fe; letter-spacing: 0.4px; }
+    .bp-level { font-size: 13px; font-weight: 900; color: #ffd76b; }
+    .bp-segments { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; height: 10px; }
+    .bp-seg { background: rgba(8, 12, 26, 0.8); border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 2px; }
+    .bp-seg.filled { background: linear-gradient(180deg, #67e8f9 0%, #2563eb 100%); border-color: #bae6fd; box-shadow: 0 0 6px rgba(56, 242, 255, 0.6); }
+    .bp-sub { margin-top: 6px; font-size: 11px; color: #a5b4fc; display: flex; justify-content: space-between; }
+
+    .lobby-nav-list { display: flex; flex-direction: column; gap: 6px; }
+    .lobby-nav-btn {
+        display: flex; align-items: center; gap: 12px;
+        background: transparent; border: none; border-radius: 10px;
+        padding: 11px 14px; color: #e2e8f0; font-size: 16px; font-weight: 800;
+        cursor: pointer; text-align: left;
+        transition: background 0.18s, transform 0.18s, color 0.18s;
+    }
+    .lobby-nav-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffe49c; transform: translateX(4px); }
+    .lobby-nav-btn .nav-ico { font-size: 20px; width: 26px; text-align: center; }
+
+    .patch-note-link {
+        align-self: flex-start; margin-top: 4px; margin-left: 14px;
+        background: transparent; border: none; color: #67e8f9;
+        font-size: 12px; font-weight: 700; cursor: pointer; opacity: 0.85;
+        transition: opacity 0.2s, transform 0.2s;
+    }
+    .patch-note-link:hover { opacity: 1; text-decoration: underline; transform: translateX(2px); }
+
+    /* 중앙 TETRIS SVG 히어로 */
+    #lobby-center {
+        flex: 1; min-width: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        position: relative; pointer-events: none;
+    }
+    .hero-spotlight {
+        position: absolute; width: 480px; height: 480px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(56, 216, 255, 0.22) 0%, rgba(124, 58, 237, 0.14) 46%, transparent 74%);
+        filter: blur(22px);
+        animation: spotlightPulse 5s ease-in-out infinite alternate;
+    }
+    @keyframes spotlightPulse {
+        0%   { transform: scale(0.95); opacity: 0.82; }
+        100% { transform: scale(1.08); opacity: 1; }
+    }
+    .tetris-hero-logo {
+        position: relative; z-index: 2;
+        width: min(410px, 44vw); max-width: 100%; height: auto;
+        filter: drop-shadow(0 22px 34px rgba(4, 12, 28, 0.82)) drop-shadow(0 0 28px rgba(56, 216, 255, 0.42));
+        animation: heroFloat 4s ease-in-out infinite;
+    }
+    @keyframes heroFloat {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-11px); }
+    }
+    .hero-caption {
+        position: relative; z-index: 2; margin-top: 12px;
+        padding: 6px 16px; border-radius: 999px;
+        background: rgba(8, 20, 36, 0.72); border: 1px solid rgba(246, 224, 156, 0.48);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+        font-size: 12px; font-weight: 800; color: #fef3c7; letter-spacing: 0.5px;
+    }
+
+    /* 우측 패널 */
+    #lobby-right {
+        width: 280px; flex-shrink: 0;
+        display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
+        padding-top: 8px;
+    }
+
+    .right-bottom-stack {
+        display: flex; flex-direction: column; align-items: flex-end; gap: 14px; width: 100%;
+    }
+    .mini-event-widget {
+        display: flex; flex-direction: column; align-items: center; gap: 4px;
+        cursor: pointer; position: relative; padding: 6px 10px;
+        transition: transform 0.2s;
+    }
+    .mini-event-widget:hover { transform: translateY(-3px) scale(1.04); }
+    .mini-event-badge {
+        background: #facc15; color: #1c1917; font-size: 10px; font-weight: 900;
+        padding: 2px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+    .mini-event-orb {
+        width: 58px; height: 58px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #7c3aed 0%, #312e81 65%, #1e1b4b 100%);
+        border: 2px solid #f6e09c; display: flex; align-items: center; justify-content: center;
+        font-size: 26px; position: relative;
+        box-shadow: 0 6px 18px rgba(124, 58, 237, 0.55);
+    }
+    .notif-dot {
+        position: absolute; top: -2px; right: -2px; width: 14px; height: 14px;
+        border-radius: 50%; background: #ef4444; border: 2px solid #070b14; display: none;
+    }
+    .notif-dot.show { display: block; animation: pulseDot 1.2s infinite; }
+    @keyframes pulseDot { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+    .mini-event-label { font-size: 12px; font-weight: 800; color: #f8fafc; text-shadow: 0 2px 6px #000; }
+
+    /* =========================================================
+       TFT 시그니처 '플레이' 버튼 (T 문양 없음, 호버 에너지 발광 + 광택 스윕)
+    ========================================================= */
+    .tft-play-btn {
+        position: relative;
+        width: 258px; height: 64px;
+        padding: 4px; border: none;
+        border-radius: 999px 4px 4px 999px;
+        background: linear-gradient(180deg, #f6e09c 0%, #c89b3c 48%, #785a28 52%, #b68934 100%);
+        box-shadow: 0 6px 22px rgba(0, 0, 0, 0.72), 0 0 18px rgba(56, 242, 255, 0.28);
+        cursor: pointer;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, filter 0.25s ease;
+    }
+    .tft-play-btn:hover {
+        filter: brightness(1.14); transform: translateY(-2px) scale(1.025);
+        background: linear-gradient(180deg, #fff2c2 0%, #e6be60 48%, #8f6b2c 52%, #d9ae52 100%);
+        animation: playBtnGlow 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes playBtnGlow {
+        0%   { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.82), 0 0 22px rgba(105, 248, 255, 0.72), 0 0 42px rgba(32, 180, 255, 0.42); }
+        100% { box-shadow: 0 10px 32px rgba(0, 0, 0, 0.88), 0 0 34px rgba(175, 255, 255, 0.98), 0 0 58px rgba(56, 220, 255, 0.65); }
+    }
+    .tft-play-btn:active { transform: translateY(1px) scale(0.975); filter: brightness(0.96); }
+    .tft-play-recess {
+        width: 100%; height: 100%; background: #070d16;
+        border-radius: 999px 2px 2px 999px; padding: 3px;
+        display: flex; align-items: center;
+        overflow: hidden;
+        box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.95);
+    }
+    .tft-play-chevron-rim {
+        position: relative; width: 100%; height: 100%;
+        border-radius: 999px 0 0 999px;
+        overflow: hidden;
+        background: linear-gradient(90deg, #7efeff 0%, #38f2ff 55%, #19c3ff 100%);
+        clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%);
+        padding: 2.5px;
+        transition: background 0.25s ease;
+    }
+    .tft-play-btn:hover .tft-play-chevron-rim {
+        background: linear-gradient(90deg, #ffffff 0%, #b5ffff 45%, #38f2ff 100%);
+    }
+    .tft-play-chevron-fill {
+        position: relative; width: 100%; height: 100%;
+        border-radius: 999px 0 0 999px;
+        clip-path: polygon(0 0, 85.5% 0, 99.2% 50%, 85.5% 100%, 0 100%);
+        background: linear-gradient(100deg, #19d4ff 0%, #1686e8 32%, #1348b8 72%, #0e328a 100%);
+        display: flex; align-items: center; justify-content: center;
+        padding-right: 18px; overflow: hidden;
+        box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.42), inset 0 -4px 12px rgba(5, 20, 70, 0.65);
+        transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+    .tft-play-btn:hover .tft-play-chevron-fill {
+        background: linear-gradient(100deg, #5cf3ff 0%, #24a8ff 30%, #1a66e8 68%, #1446ba 100%);
+        box-shadow: inset 0 0 18px rgba(200, 255, 255, 0.85), inset 0 2px 8px rgba(255, 255, 255, 0.7);
+    }
+    .tft-play-chevron-fill::before {
+        content: ''; position: absolute; top: -40%; left: -75%;
+        width: 55%; height: 180%;
+        background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.08) 30%, rgba(220, 255, 255, 0.72) 50%, rgba(255, 255, 255, 0.08) 70%, transparent 100%);
+        transform: skewX(-22deg);
+        animation: playSheenIdle 4.2s ease-in-out infinite;
+        pointer-events: none;
+    }
+    .tft-play-btn:hover .tft-play-chevron-fill::before {
+        animation: playSheenHover 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    @keyframes playSheenIdle {
+        0%, 62% { left: -75%; opacity: 0; }
+        70%     { opacity: 0.7; }
+        100%    { left: 135%; opacity: 0; }
+    }
+    @keyframes playSheenHover {
+        0%   { left: -75%; opacity: 0.95; }
+        100% { left: 135%; opacity: 0.95; }
+    }
+    .tft-play-label {
+        position: relative; z-index: 2;
+        font-size: 20px; font-weight: 900; color: #ffffff; letter-spacing: 2px;
+        text-shadow: 0 2px 8px rgba(4, 18, 52, 0.85), 0 0 10px rgba(130, 235, 255, 0.5);
+        transition: text-shadow 0.2s ease, transform 0.2s ease;
+    }
+    .tft-play-btn:hover .tft-play-label {
+        text-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 24px rgba(120, 245, 255, 0.95);
+        transform: scale(1.04);
+    }
+
+    /* 카드/버튼 공용 광택 스윕 & 에너지 애니메이션 */
+    .tft-mode-card::after, .loadout-slot::after, .battlepass-card::after {
+        content: ''; position: absolute; top: -30%; left: -120%;
+        width: 60%; height: 160%;
+        background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.22) 50%, transparent 100%);
+        transform: skewX(-20deg);
+        transition: left 0.55s ease;
+        pointer-events: none; z-index: 4;
+    }
+    .tft-mode-card:hover::after, .loadout-slot:hover::after, .battlepass-card:hover::after {
+        left: 145%;
+    }
+
+    /* =========================================================
+       서브 화면 공통 헤더
+    ========================================================= */
+    .back-title-btn {
+        background: transparent; border: none; color: #f6e09c;
+        font-size: 18px; font-weight: 900; cursor: pointer;
+        display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+        border-radius: 8px; transition: background 0.18s, transform 0.18s;
+    }
+    .back-title-btn:hover { background: rgba(255, 255, 255, 0.08); transform: translateX(-2px); }
+
+    /* =========================================================
+       [오버레이] TFT 스타일 블러 게임 모드 선택 (로비 위 표시)
+    ========================================================= */
+    #mode-select-overlay {
+        position: fixed; inset: 0; z-index: 60;
+        display: flex; align-items: center; justify-content: center;
+        padding: 20px;
+        background: rgba(7, 11, 24, 0.56);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.24s ease, visibility 0.24s ease;
+    }
+    #mode-select-overlay.active {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+    .mode-select-inner {
+        width: 100%; max-width: 760px; max-height: 92vh;
+        display: flex; flex-direction: column; align-items: center; gap: 20px;
+        padding: 6px 4px;
+        transform: scale(0.95);
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #mode-select-overlay.active .mode-select-inner {
+        transform: scale(1);
+    }
+    .mode-select-header {
+        width: 100%; max-width: 720px;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0 4px;
+    }
+    .mode-select-title {
+        font-size: 20px; font-weight: 900; color: #f6e09c;
+        letter-spacing: 0.6px;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    }
+    .mode-close-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: rgba(12, 19, 36, 0.78);
+        border: 1.5px solid rgba(200, 155, 60, 0.5);
+        color: #f0e6d2; border-radius: 999px;
+        padding: 7px 15px; font-size: 13px; font-weight: 800;
+        cursor: pointer;
+        transition: background 0.18s, border-color 0.18s, transform 0.15s;
+    }
+    .mode-close-btn:hover {
+        background: rgba(34, 48, 82, 0.92);
+        border-color: #f6e09c;
+        transform: translateY(-1px);
+    }
+    .mode-cards-rows { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 720px; }
+    .mode-cards-row { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; width: 100%; }
+
+    .tft-mode-card {
+        position: relative; width: 220px; height: 220px; border-radius: 10px; overflow: hidden;
+        border: 2.5px solid #96773a; background: #10172b; cursor: pointer;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
+    }
+    .tft-mode-card:hover { transform: translateY(-5px) scale(1.02); border-color: #f6e09c; }
+    .tft-mode-card.selected {
+        border-color: #7efeff; transform: translateY(-4px) scale(1.03);
+        animation: modeCardGlow 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes modeCardGlow {
+        0%   { box-shadow: 0 0 20px rgba(56, 242, 255, 0.72), 0 0 6px rgba(255, 255, 255, 0.6), 0 14px 34px rgba(0, 0, 0, 0.75); }
+        100% { box-shadow: 0 0 34px rgba(110, 250, 255, 1), 0 0 12px rgba(255, 255, 255, 0.9), 0 16px 38px rgba(0, 0, 0, 0.8); }
+    }
+    .mode-card-art {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    }
+    .mode-card-art-emoji {
+        font-size: 74px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65));
+        transition: transform 0.25s ease;
+    }
+    .tft-mode-card:hover .mode-card-art-emoji { transform: scale(1.12); }
+    .mode-card-vignette {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, transparent 42%, rgba(6, 10, 20, 0.92) 100%);
+    }
+    .mode-card-footer {
+        position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 12px;
+    }
+    .mode-card-name { font-size: 16px; font-weight: 900; color: #f8fafc; text-shadow: 0 2px 6px #000; }
+    .mode-card-emblem {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #141c30; border: 2px solid #e4ba59;
+        display: flex; align-items: center; justify-content: center; font-size: 16px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.65);
+    }
+    .mode-select-bottom {
+        width: 100%; max-width: 720px;
+        display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+        background: rgba(12, 19, 36, 0.82); border: 1px solid rgba(200, 155, 60, 0.42);
+        border-radius: 14px; padding: 14px 20px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    }
+    .mode-select-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
+    .mode-select-info b { font-size: 16px; color: #ffe49c; }
+    .mode-select-info span { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+
+    /* =========================================================
+       [화면 2] TFT 스타일 전체 화면 '상점' (치장품 전용, 뽑기 없음)
+    ========================================================= */
+    #shop-screen {
+        background: radial-gradient(circle at 30% 20%, #1d1b42 0%, #0b1022 65%, #060913 100%);
+    }
+    .shop-layout { flex: 1; min-height: 0; display: flex; }
+    .shop-sidebar {
+        width: 200px; flex-shrink: 0; padding: 20px 12px;
+        border-right: 1px solid rgba(200, 155, 60, 0.2);
+        background: rgba(7, 11, 22, 0.55);
+        display: flex; flex-direction: column; gap: 8px;
+    }
+    .shop-tab-btn {
+        display: flex; align-items: center; gap: 10px;
+        padding: 12px 14px; border-radius: 10px; border: 1px solid transparent;
+        background: transparent; color: #cbd5e1; font-size: 14px; font-weight: 800;
+        cursor: pointer; text-align: left; transition: all 0.18s;
+    }
+    .shop-tab-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+    .shop-tab-btn.active {
+        background: linear-gradient(90deg, rgba(200, 155, 60, 0.25) 0%, rgba(200, 155, 60, 0.04) 100%);
+        border-color: rgba(200, 155, 60, 0.55); color: #ffe49c;
+    }
+    .shop-content { flex: 1; min-width: 0; padding: 22px 26px; }
+    .shop-section-head {
+        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+        margin-bottom: 18px;
+    }
+    .shop-section-head h3 { margin: 0; font-size: 18px; color: #ffe49c; }
+    .shop-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-pill {
+        background: rgba(16, 24, 46, 0.85); border: 1px solid rgba(148, 163, 184, 0.3);
+        color: #cbd5e1; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700;
+        cursor: pointer; transition: all 0.18s;
+    }
+    .filter-pill.active, .filter-pill:hover { border-color: #f6e09c; color: #ffe49c; background: rgba(200, 155, 60, 0.2); }
+
+    .cosmetic-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px;
+    }
+    .shop-card {
+        position: relative; overflow: hidden;
+        background: #111a30; border: 1.5px solid rgba(200, 155, 60, 0.35);
+        border-radius: 12px; display: flex; flex-direction: column;
+        transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .shop-card:hover { transform: translateY(-4px); border-color: #f6e09c; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); }
+    .shop-card.mythic-card { border-color: rgba(217, 70, 239, 0.65); }
+    .shop-card-preview {
+        height: 118px; display: flex; align-items: center; justify-content: center;
+        font-size: 46px; position: relative;
+    }
+    .shop-card-tag {
+        position: absolute; top: 8px; left: 8px;
+        font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+        background: rgba(6, 10, 20, 0.8); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
+    }
+    .shop-card-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .shop-card-title { font-size: 14px; font-weight: 900; color: #f8fafc; }
+    .shop-card-desc { font-size: 11px; color: #94a3b8; line-height: 1.4; flex: 1; }
+    .shop-card-action {
+        width: 100%; border: none; border-radius: 8px; padding: 9px;
+        font-size: 13px; font-weight: 900; cursor: pointer; margin-top: 4px;
+        background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+        transition: filter 0.15s, transform 0.15s;
+    }
+    .shop-card-action:hover:not(:disabled) { filter: brightness(1.14); transform: translateY(-1px); }
+    .shop-card-action.mythic-btn { background: linear-gradient(135deg, #a21caf, #7e22ce); }
+    .shop-card-action.owned { background: #14532d; color: #86efac; }
+    .shop-card-action.equipped { background: #334155; color: #facc15; cursor: default; }
+    .shop-card-action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* =========================================================
+       [화면 3] TFT 스타일 6슬롯 '개인 설정(로드아웃)' 화면
+    ========================================================= */
+    #loadout-screen {
+        background: radial-gradient(circle at 50% 45%, #162445 0%, #090f20 65%, #050812 100%);
+    }
+    .loadout-stage {
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        padding: 20px; gap: 20px;
+    }
+    .loadout-grid {
+        display: grid;
+        grid-template-columns: 150px 230px 230px 150px;
+        grid-template-rows: 130px 130px;
+        gap: 14px; max-width: 100%;
+    }
+    .loadout-slot {
+        position: relative; overflow: hidden;
+        background: #101930; border: 2px solid rgba(200, 155, 60, 0.48);
+        border-radius: 12px; cursor: pointer;
+        display: flex; flex-direction: column;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+        transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+    .loadout-slot:hover { transform: translateY(-3px); border-color: #ffe49c; box-shadow: 0 12px 28px rgba(200, 155, 60, 0.25); }
+    .loadout-slot.tall { grid-row: span 2; }
+    .loadout-slot-preview {
+        flex: 1; min-height: 0; width: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 6px; padding: 8px 6px;
+    }
+    .loadout-slot-ico { font-size: 34px; line-height: 1; flex-shrink: 0; }
+    .loadout-slot.tall .loadout-slot-ico { font-size: 62px; }
+    .loadout-slot-val {
+        font-size: 12px; font-weight: 900; color: #ffe49c; text-align: center;
+        line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        max-width: 100%; padding: 0 4px;
+    }
+    .loadout-slot.tall .loadout-slot-val { font-size: 14px; }
+    .loadout-slot-label {
+        flex-shrink: 0; width: 100%;
+        background: rgba(6, 10, 18, 0.88);
+        border-top: 1px solid rgba(200, 170, 110, 0.25);
+        padding: 6px 8px;
+        font-size: 11px; font-weight: 800; color: #cbd5e1; text-align: center; line-height: 1.2;
+    }
+    .loadout-rand-btn {
+        background: rgba(15, 23, 42, 0.9); border: 1.5px solid #c89b3c;
+        color: #ffe49c; padding: 10px 24px; border-radius: 8px;
+        font-size: 14px; font-weight: 800; cursor: pointer;
+        transition: background 0.18s, transform 0.15s;
+    }
+    .loadout-rand-btn:hover { background: rgba(200, 155, 60, 0.2); transform: translateY(-1px); }
+
+    /* =========================================================
+       [화면 4] 인게임 테트리스 화면
+    ========================================================= */
+    #game-screen { background: #0d0d16; }
+    #top-bar {
+        display: flex; justify-content: space-around; align-items: center;
+        padding: 8px 6px; background: #161622; flex-shrink: 0;
+        color: #fff; font-size: 11px; text-align: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .top-stat b { display: block; font-size: 16px; color: #ffd76b; }
+    .game-top-btn {
+        background: #2b2b40; color: #fff; border: 1px solid #454566;
+        border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .game-top-btn:hover { background: #3f3f5c; }
+
+    #main-area {
+        flex: 1; display: flex; justify-content: center; align-items: center;
+        gap: 12px; padding: 8px; overflow: hidden; min-height: 0;
+    }
+    #board-wrap { position: relative; height: 100%; max-height: 100%; aspect-ratio: 10/20; }
+    canvas#board {
+        display: block; height: 100%; width: 100%; background: #000;
+        border-radius: 6px; border: 2px solid #33334d;
+    }
+    #side-panel {
+        display: flex; flex-direction: column; gap: 8px;
+        width: 86px; flex-shrink: 0; max-height: 100%;
+        overflow-y: auto; overflow-x: hidden;
+        padding: 6px 8px 6px 2px;
+        scrollbar-width: none;
+    }
+    #side-panel::-webkit-scrollbar { display: none; }
+
+    .mini-box {
+        background: #161622; border: 2px solid #33334d; border-radius: 8px;
+        padding: 5px; text-align: center; flex-shrink: 0;
+    }
+    .mini-box span { font-size: 9px; color: #9a94b8; display: block; margin-bottom: 2px; font-weight: 700; }
+    canvas.mini-canvas { width: 100%; height: 46px; display: block; }
+    .item-box { position: relative; cursor: pointer; transition: transform 0.12s, background 0.15s; }
+    .item-box .item-emoji { font-size: 21px; }
+    .item-badge {
+        position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px;
+        background: #ff8f00; color: #fff; font-size: 11px; font-weight: bold;
+        display: flex; align-items: center; justify-content: center; padding: 0 4px; border: 2px solid #161622;
+    }
+    .item-box.empty { opacity: 0.35; cursor: not-allowed; }
+    .item-box:active:not(.empty) { background: #5e35b1; transform: scale(0.95); }
+
+    #controls {
+        display: flex; justify-content: center; align-items: center; gap: 8px;
+        padding: 8px 10px 14px; flex-shrink: 0; background: #161622;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .ctrl-btn {
+        width: 52px; height: 52px; border-radius: 14px; border: none;
+        background: #2b2b40; color: #fff; font-size: 20px; font-weight: bold;
+        display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .ctrl-btn:active { background: #5e35b1; transform: scale(0.94); }
+    #hold-btn { background: #3a2c54; font-size: 12px; }
+    #hard-drop-btn { background: #ff8f00; }
+    #shop-btn { background: #3a2c54; }
+    .spacer { flex: 1; max-width: 14px; }
+
+    /* =========================================================
+       인게임 & 클라이언트 공용 모달 / 오버레이
+    ========================================================= */
+    .overlay-layer {
+        display: none; position: fixed; inset: 0;
+        background: rgba(4, 7, 15, 0.88); backdrop-filter: blur(5px);
+        z-index: 40; flex-direction: column; justify-content: center; align-items: center;
+        padding: 18px; text-align: center;
+    }
+    .overlay-layer.active { display: flex; }
+
+    .modal-card {
+        width: 100%; max-width: 480px; max-height: 85vh;
+        background: linear-gradient(180deg, #151e36 0%, #0d1324 100%);
+        border: 1.5px solid rgba(200, 155, 60, 0.55); border-radius: 16px;
+        display: flex; flex-direction: column; overflow: hidden;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+    }
+    .modal-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 14px 18px; border-bottom: 1px solid rgba(200, 155, 60, 0.25);
+    }
+    .modal-head h2 { margin: 0; font-size: 17px; color: #ffe49c; }
+    .modal-close-btn {
+        background: transparent; border: none; color: #94a3b8; font-size: 22px;
+        cursor: pointer; line-height: 1;
+    }
+    .modal-close-btn:hover { color: #fff; }
+    .modal-body { padding: 16px 18px; text-align: left; }
+
+    .c-row {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px; padding: 11px 13px; margin-bottom: 9px;
+    }
+    .c-row-info b { display: block; font-size: 13px; color: #f8fafc; margin-bottom: 2px; }
+    .c-row-info span { display: block; font-size: 11px; color: #94a3b8; line-height: 1.45; }
+
+    .big-btn {
+        background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
+        border: 1px solid #60a5fa; border-radius: 999px;
+        padding: 12px 30px; font-size: 15px; font-weight: 900; cursor: pointer;
+        transition: filter 0.15s, transform 0.15s;
+    }
+    .big-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .big-btn.gold { background: linear-gradient(135deg, #d97706, #b45309); border-color: #fde68a; }
+    .big-btn.secondary { background: #26314d; border-color: #475569; }
+
+    .quiz-opt {
+        display: block; width: 100%; padding: 12px; margin: 7px 0;
+        border-radius: 8px; border: 2px solid #33334d; background: #1e243e;
+        color: #f0e6ff; font-size: 13px; font-weight: bold; cursor: pointer;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: #60a5fa; background: #273257; }
+    .quiz-opt.correct { background: #22c55e !important; color: #052e16; border-color: #86efac; }
+    .quiz-opt.wrong { background: #ef4444 !important; color: #fff; border-color: #fca5a5; }
+
+    .setting-group { margin-bottom: 14px; }
+    .setting-label { display: block; font-size: 12px; font-weight: 800; color: #ffe49c; margin-bottom: 6px; }
+    .text-input {
+        width: 100%; padding: 10px 12px; border-radius: 8px;
+        border: 1.5px solid rgba(200, 155, 60, 0.45); background: #0a1020;
+        color: #fff; font-size: 14px; font-weight: 700; outline: none;
+    }
+    .text-input:focus { border-color: #38f2ff; }
+    .avatar-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .avatar-opt {
+        width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent;
+        background: #1a2440; font-size: 22px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .avatar-opt.selected { border-color: #38f2ff; background: #223562; box-shadow: 0 0 10px rgba(56, 242, 255, 0.6); }
+
+    .toggle-row {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 9px 12px; background: rgba(255,255,255,0.04); border-radius: 8px; margin-bottom: 7px;
+        font-size: 13px; color: #e2e8f0;
+    }
+    .toggle-btn {
+        border: none; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 900; cursor: pointer;
+    }
+    .toggle-btn.on { background: #22c55e; color: #052e16; }
+    .toggle-btn.off { background: #475569; color: #e2e8f0; }
+
+    .shop-buy-btn {
+        background: #22c55e; color: #052e16; border: none; border-radius: 8px;
+        padding: 8px 14px; font-weight: 900; font-size: 12px; cursor: pointer; flex-shrink: 0;
+    }
+    .shop-buy-btn:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+
+    .tier-ladder { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px; }
+    .tier-ladder-item {
+        display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+        border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+        font-size: 12px;
+    }
+    .tier-ladder-item.current { border-color: #38f2ff; background: rgba(56, 242, 255, 0.12); }
+
+    /* 토스트 알림 */
+    #toast-msg {
+        position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px);
+        background: rgba(12, 20, 38, 0.95); border: 1.5px solid #f6e09c; color: #fff;
+        padding: 10px 20px; border-radius: 999px; font-size: 13px; font-weight: 800;
+        z-index: 99; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+    #toast-msg.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 반응형 대응 (모바일/태블릿) */
+    @media (max-width: 860px) {
+        #lobby-main { flex-direction: column; overflow-y: auto; padding: 12px 14px 18px; }
+        #lobby-left, #lobby-right { width: 100%; align-items: stretch; padding-top: 0; }
+        #lobby-center { min-height: 150px; }
+        .tetris-hero-logo { width: 230px; }
+        .right-bottom-stack { align-items: center; }
+        .loadout-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; width: 100%; }
+        .loadout-slot.tall { grid-row: span 1; min-height: 135px; }
+        .loadout-slot { min-height: 115px; }
+        .tft-mode-card { width: 155px; height: 165px; }
+        .mode-card-art-emoji { font-size: 54px; }
+    }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     [화면 1] TFT 스타일 클라이언트 로비
+========================================================= -->
+<div id="lobby-screen" class="screen active">
+    <canvas id="lobby-bg-canvas"></canvas>
+    <div class="lobby-bottom-mist"></div>
+
+    <!-- 상단 바 -->
+    <header id="lobby-topbar">
+        <div class="profile-cluster" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('options')">
+            <div class="avatar-ring border-gold" id="lobby-avatar-ring">🧩</div>
+            <div class="profile-meta">
+                <div class="profile-name-row">
+                    <span id="lobby-nickname">플레이어</span>
+                    <span id="lobby-tag">#KR1</span>
+                </div>
+                <div class="profile-tier-row">
+                    <span class="tier-svg-wrap" id="lobby-tier-emblem"></span>
+                    <span id="lobby-tier-text">아이언 · 0 LP</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="top-right-bar">
+            <button class="top-icon-btn" id="lobby-bgm-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleBgm()" title="배경음악(BGM) 켜기/끄기">🎵</button>
+            <button class="top-icon-btn" id="lobby-sound-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleSound()" title="효과음(SFX) 켜기/끄기">🔊</button>
+            <button class="top-icon-btn" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('ranking')" title="순위표 및 티어">♔</button>
+            <button class="top-icon-btn" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('options')" title="닉네임 및 설정">⚙</button>
+        </div>
+    </header>
+
+    <!-- 로비 메인 3단 -->
+    <main id="lobby-main">
+        <!-- 좌측 메뉴 -->
+        <aside id="lobby-left">
+            <div class="battlepass-card" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('battlepass')">
+                <div class="bp-header">
+                    <span class="bp-title">⚡ 시즌 배틀패스</span>
+                    <span class="bp-level" id="lobby-bp-level">1레벨</span>
+                </div>
+                <div class="bp-segments" id="lobby-bp-segments"></div>
+                <div class="bp-sub">
+                    <span id="lobby-bp-xp">0 / 100 XP</span>
+                    <span id="lobby-bp-claimable" style="color:#4dff88; font-weight:800;"></span>
+                </div>
+            </div>
+
+            <nav class="lobby-nav-list">
+                <button class="lobby-nav-btn" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutScreen()">
+                    <span class="nav-ico">⚙</span><span>개인 설정</span>
+                </button>
+                <button class="lobby-nav-btn" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('ranking')">
+                    <span class="nav-ico">♔</span><span>순위표</span>
+                </button>
+            </nav>
+
+            <button class="patch-note-link" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('patchnotes')">패치 노트 2.2 ↗</button>
+        </aside>
+
+        <!-- 중앙 SVG TETRIS 히어로 -->
+        <section id="lobby-center">
+            <div class="hero-spotlight"></div>
+            <svg class="tetris-hero-logo" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" aria-label="TETRIS">
+                <defs>
+                    <!-- 3D T자 프레임 그라데이션 -->
+                    <linearGradient id="tBevelOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#4e79c7"/>
+                        <stop offset="50%" stop-color="#3359a3"/>
+                        <stop offset="100%" stop-color="#223e7a"/>
+                    </linearGradient>
+                    <linearGradient id="tBevelMid" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#2a4887"/>
+                        <stop offset="100%" stop-color="#192c5c"/>
+                    </linearGradient>
+                    <linearGradient id="tInnerWell" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#0b1224"/>
+                        <stop offset="35%" stop-color="#17204d"/>
+                        <stop offset="100%" stop-color="#26306e"/>
+                    </linearGradient>
+
+                    <!-- 공식 스타일 6색 글자 그라데이션 -->
+                    <linearGradient id="gT1" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#ff4d63"/><stop offset="55%" stop-color="#ef233c"/><stop offset="100%" stop-color="#c91028"/>
+                    </linearGradient>
+                    <linearGradient id="gE" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#ffc82c"/><stop offset="52%" stop-color="#ff851b"/><stop offset="100%" stop-color="#e63e0d"/>
+                    </linearGradient>
+                    <linearGradient id="gT2" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#fff033"/><stop offset="55%" stop-color="#ffbd17"/><stop offset="100%" stop-color="#f28500"/>
+                    </linearGradient>
+                    <linearGradient id="gR" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#7ce336"/><stop offset="55%" stop-color="#2eb83f"/><stop offset="100%" stop-color="#117a2c"/>
+                    </linearGradient>
+                    <linearGradient id="gI" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#5ce1ff"/><stop offset="55%" stop-color="#13a8eb"/><stop offset="100%" stop-color="#1167c4"/>
+                    </linearGradient>
+                    <linearGradient id="gS" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#d946ef"/><stop offset="55%" stop-color="#a832a8"/><stop offset="100%" stop-color="#6b1d7a"/>
+                    </linearGradient>
+
+                    <!-- 글자 상단 곡선 유리 광택 클립 -->
+                    <clipPath id="tetrisGlossClip">
+                        <path d="M 30 30 H 570 V 142 Q 300 84 30 142 Z"/>
+                    </clipPath>
+                    <linearGradient id="glossFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.46"/>
+                        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14"/>
+                    </linearGradient>
+                </defs>
+
+                <!-- 1. 외곽 3D 그림자/테두리 T-프레임 -->
+                <path d="M 10 10 H 590 V 222 H 412 V 392 H 188 V 222 H 10 Z"
+                      fill="#14234a" stroke="#0d1733" stroke-width="4" stroke-linejoin="miter"/>
+                <!-- 2. 밝은 파란색 3D 베벨 페이스 -->
+                <path d="M 16 16 H 584 V 214 H 404 V 384 H 196 V 214 H 16 Z"
+                      fill="url(#tBevelOuter)" stroke="#638fe0" stroke-width="2.5" stroke-linejoin="miter"/>
+                <!-- 3. 중간 음각 이중 베벨 -->
+                <path d="M 28 28 H 572 V 202 H 392 V 372 H 208 V 202 H 28 Z"
+                      fill="url(#tBevelMid)" stroke="#1b3066" stroke-width="2.5" stroke-linejoin="miter"/>
+                <!-- 4. 내부 딥 네이비 웰 -->
+                <path d="M 36 36 H 564 V 194 H 384 V 364 H 216 V 194 H 36 Z"
+                      fill="url(#tInnerWell)" stroke="#4c74c4" stroke-width="2" stroke-linejoin="miter"/>
+
+                <!-- 5. 공식 스타일 전용 벡터 레터링 (T E T R I S) -->
+                <g stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+                    <!-- T (빨강) -->
+                    <path id="ltr-T1" d="M 52 50 H 134 V 84 H 110 V 178 H 76 V 84 H 52 Z"
+                          fill="url(#gT1)" stroke="#ff5c72"/>
+                    <!-- E (주황-노랑, 하단 각진 꼬리) -->
+                    <path id="ltr-E" d="M 144 50 H 224 V 82 H 178 V 98 H 218 L 204 128 H 178 V 146 H 222 L 238 178 H 168 Q 144 178 144 154 Z"
+                          fill="url(#gE)" stroke="#ffb833"/>
+                    <!-- T (노랑-주황) -->
+                    <path id="ltr-T2" d="M 234 50 H 316 V 84 H 292 V 178 H 258 V 84 H 234 Z"
+                          fill="url(#gT2)" stroke="#ffe84d"/>
+                    <!-- R (연두-초록, 내부 홀 + 각진 다리) -->
+                    <path id="ltr-R" fill-rule="evenodd"
+                          d="M 326 50 H 376 C 406 50 416 66 416 90 C 416 108 408 119 396 125 L 418 178 H 384 L 362 132 H 358 V 178 H 326 Z
+                             M 358 78 V 104 H 373 C 383 104 386 99 386 91 C 386 83 383 78 373 78 Z"
+                          fill="url(#gR)" stroke="#74e84a"/>
+                    <!-- I (하늘-파랑) -->
+                    <path id="ltr-I" d="M 426 50 H 460 V 178 H 426 Z"
+                          fill="url(#gI)" stroke="#5ce1ff"/>
+                    <!-- S (보라-마젠타, 각진 상단/하단 날개) -->
+                    <path id="ltr-S" d="M 546 50 L 528 84 H 504 C 497 84 495 88 498 94 L 538 134 C 552 148 544 178 518 178 H 470 V 144 H 504 C 511 144 513 139 508 133 L 474 96 C 462 82 470 50 498 50 Z"
+                          fill="url(#gS)" stroke="#e066ff"/>
+                </g>
+
+                <!-- 6. 글자 상단 곡선 유리 광택 하이라이트 (Glossy Split) -->
+                <g clip-path="url(#tetrisGlossClip)" fill="url(#glossFill)" pointer-events="none">
+                    <use href="#ltr-T1"/>
+                    <use href="#ltr-E"/>
+                    <use href="#ltr-T2"/>
+                    <use href="#ltr-R"/>
+                    <use href="#ltr-I"/>
+                    <use href="#ltr-S"/>
+                </g>
+
+                <!-- 등록상표 기호 ® -->
+                <g transform="translate(550, 74)">
+                    <circle cx="0" cy="0" r="7.5" fill="none" stroke="#c058d8" stroke-width="1.6"/>
+                    <text x="0" y="3.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#c058d8">R</text>
+                </g>
+            </svg>
+            <div class="hero-caption">🔬 과학 퀴즈 &amp; 10단계 랭크 테트리스 클라이언트</div>
+        </section>
+
+        <!-- 우측 패널 -->
+        <aside id="lobby-right">
+            <div class="right-bottom-stack">
+                <div class="mini-event-widget" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('mission')">
+                    <span class="mini-event-badge">⏱ 일일</span>
+                    <div class="mini-event-orb">
+                        🎯
+                        <span class="notif-dot" id="mission-notif-dot"></span>
+                    </div>
+                    <div class="mini-event-label">일일 퀴즈 미션</div>
+                </div>
+
+                <!-- TFT 시그니처 '플레이' 버튼 -->
+                <button class="tft-play-btn" onmouseenter="window.SFX && SFX.playHover()" onclick="openModeSelectScreen()" aria-label="플레이">
+                    <div class="tft-play-recess">
+                        <div class="tft-play-chevron-rim">
+                            <div class="tft-play-chevron-fill">
+                                <span class="tft-play-label">플레이</span>
+                            </div>
+                        </div>
+                    </div>
+                </button>
+            </div>
+        </aside>
+    </main>
+</div>
+
+<!-- =========================================================
+     [오버레이] TFT 스타일 블러 게임 모드 선택 (로비 위 표시)
+========================================================= -->
+<div id="mode-select-overlay" onclick="if(event.target===this) closeModeSelectOverlay()">
+    <div class="mode-select-inner nice-scroll">
+        <div class="mode-select-header">
+            <span class="mode-select-title">⚔️ 게임 모드 선택</span>
+            <button class="mode-close-btn" onmouseenter="window.SFX && SFX.hover()" onclick="closeModeSelectOverlay()">✕ 닫기</button>
+        </div>
+
+        <div class="mode-cards-rows">
+            <!-- 상단 메인 모드: 일반 / 랭크 게임 -->
+            <div class="mode-cards-row">
+                <div class="tft-mode-card" id="mode-card-normal" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('normal')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #38bdf8 0%, #1e3a8a 58%, #0c142c 100%);">
+                        <div class="mode-card-art-emoji">👻</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">일반</span>
+                        <span class="mode-card-emblem">⚔️</span>
+                    </div>
+                </div>
+
+                <div class="tft-mode-card" id="mode-card-ranked" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('ranked')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #f59e0b 0%, #3b2d63 55%, #11152b 100%);">
+                        <div class="mode-card-art-emoji">🐧</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">랭크 게임</span>
+                        <span class="mode-card-emblem">🏆</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 특수 모드: 스피드 러시 / 퀴즈 챌린지 -->
+            <div class="mode-cards-row">
+                <div class="tft-mode-card" id="mode-card-speed" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('speed')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #fbbf24 0%, #9a3412 58%, #260d18 100%);">
+                        <div class="mode-card-art-emoji">⚡</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">스피드 러시</span>
+                        <span class="mode-card-emblem">🔥</span>
+                    </div>
+                </div>
+
+                <div class="tft-mode-card" id="mode-card-quiz" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('quiz')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #a855f7 0%, #312e81 58%, #0f102b 100%);">
+                        <div class="mode-card-art-emoji">🔬</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">퀴즈 챌린지</span>
+                        <span class="mode-card-emblem">🧪</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mode-select-bottom">
+            <div class="mode-select-info">
+                <b id="mode-detail-title">🏆 랭크 게임</b>
+                <span id="mode-detail-desc">점수에 따라 LP와 10단계 티어(아이언→챌린저)가 상승하며 TOP 5 순위표에 기록됩니다.</span>
+            </div>
+            <button class="tft-play-btn" onmouseenter="window.SFX && SFX.playHover()" onclick="launchGameFromLobby()" aria-label="게임 시작">
+                <div class="tft-play-recess">
+                    <div class="tft-play-chevron-rim">
+                        <div class="tft-play-chevron-fill">
+                            <span class="tft-play-label">게임 시작</span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     [화면 2] TFT 스타일 전체 화면 '상점' (치장품 전용, 뽑기 없음)
+========================================================= -->
+<div id="mode-select-screen" class="screen">
+    <div class="subscreen-topbar">
+        <button class="back-title-btn" onmouseenter="window.SFX && SFX.hover()" onclick="SFX.back(); switchToScreen('lobby-screen')">‹ &nbsp;게임 모드 선택</button>
+        <div class="top-right-bar">
+            <button class="top-icon-btn" id="mode-bgm-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleBgm()" title="배경음악(BGM) 켜기/끄기">🎵</button>
+            <button class="top-icon-btn" id="mode-sound-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleSound()" title="효과음(SFX) 켜기/끄기">🔊</button>
+        </div>
+    </div>
+    <div class="mode-select-stage nice-scroll">
+        <div class="mode-cards-rows">
+            <!-- 상단 메인 모드: 일반 / 랭크 게임 -->
+            <div class="mode-cards-row">
+                <div class="tft-mode-card" id="mode-card-normal" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('normal')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #38bdf8 0%, #1e3a8a 58%, #0c142c 100%);">
+                        <div class="mode-card-art-emoji">👻</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">일반</span>
+                        <span class="mode-card-emblem">⚔️</span>
+                    </div>
+                </div>
+
+                <div class="tft-mode-card" id="mode-card-ranked" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('ranked')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #f59e0b 0%, #3b2d63 55%, #11152b 100%);">
+                        <div class="mode-card-art-emoji">🐧</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">랭크 게임</span>
+                        <span class="mode-card-emblem">🏆</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 하단 특수 모드: 스피드 러시 / 퀴즈 챌린지 -->
+            <div class="mode-cards-row">
+                <div class="tft-mode-card" id="mode-card-speed" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('speed')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #fbbf24 0%, #9a3412 58%, #260d18 100%);">
+                        <div class="mode-card-art-emoji">⚡</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">스피드 러시</span>
+                        <span class="mode-card-emblem">🔥</span>
+                    </div>
+                </div>
+
+                <div class="tft-mode-card" id="mode-card-quiz" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('quiz')">
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #a855f7 0%, #312e81 58%, #0f102b 100%);">
+                        <div class="mode-card-art-emoji">🔬</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">퀴즈 챌린지</span>
+                        <span class="mode-card-emblem">🧪</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mode-select-bottom">
+            <div class="mode-select-info">
+                <b id="mode-detail-title">🏆 랭크 게임</b>
+                <span id="mode-detail-desc">점수에 따라 LP와 10단계 티어(아이언→챌린저)가 상승하며 TOP 5 순위표에 기록됩니다.</span>
+            </div>
+            <button class="tft-play-btn" onmouseenter="window.SFX && SFX.playHover()" onclick="launchGameFromLobby()" aria-label="게임 시작">
+                <div class="tft-play-recess">
+                    <div class="tft-play-chevron-rim">
+                        <div class="tft-play-chevron-fill">
+                            <span class="tft-play-label">게임 시작</span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     [화면 2] TFT 스타일 전체 화면 '상점' (시즌 / 신화급 / 구매 내역)
+========================================================= -->
+<div id="shop-screen" class="screen">
+    <div class="subscreen-topbar">
+        <button class="back-title-btn" onmouseenter="window.SFX && SFX.hover()" onclick="SFX.back(); switchToScreen('lobby-screen')">‹ &nbsp;상점</button>
+        <div class="top-right-bar">
+            <div class="currency-pill"><span>💎</span><span id="shop-screen-coin">0</span></div>
+            <div class="currency-pill mythic"><span>🏅</span><span id="shop-screen-medal">0</span></div>
+        </div>
+    </div>
+    <div class="shop-layout">
+        <aside class="shop-sidebar">
+            <button class="shop-tab-btn active" id="shop-tab-season" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('season')">🛍️ 시즌 상점</button>
+            <button class="shop-tab-btn" id="shop-tab-mythic" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('mythic')">✨ 신화급</button>
+            <button class="shop-tab-btn" id="shop-tab-history" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('history')">📜 구매 내역</button>
+        </aside>
+        <section class="shop-content nice-scroll" id="shop-screen-content"></section>
+    </div>
+</div>
+
+<!-- =========================================================
+     [화면 3] TFT 스타일 6슬롯 '개인 설정(로드아웃)' 화면
+========================================================= -->
+<div id="loadout-screen" class="screen">
+    <div class="subscreen-topbar">
+        <button class="back-title-btn" onmouseenter="window.SFX && SFX.hover()" onclick="SFX.back(); switchToScreen('lobby-screen')">‹ &nbsp;⚙ 개인 설정</button>
+        <div class="top-right-bar">
+            <button class="top-icon-btn" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('ranking')" title="순위표 및 티어">♔</button>
+        </div>
+    </div>
+    <div class="loadout-stage nice-scroll">
+        <div class="loadout-grid">
+            <div class="loadout-slot" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('boom')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico" id="slot-boom-ico">✨</div>
+                    <div class="loadout-slot-val" id="slot-boom-name">황금빛 섬광</div>
+                </div>
+                <div class="loadout-slot-label">펑펑 효과</div>
+            </div>
+            <div class="loadout-slot tall" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('skin')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico" id="slot-skin-ico">🧱</div>
+                    <div class="loadout-slot-val" id="slot-skin-name">클래식 네온</div>
+                </div>
+                <div class="loadout-slot-label">블록 스킨</div>
+            </div>
+            <div class="loadout-slot tall" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('board')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico" id="slot-board-ico">🌌</div>
+                    <div class="loadout-slot-val" id="slot-board-name">딥 스페이스</div>
+                </div>
+                <div class="loadout-slot-label">결투장</div>
+            </div>
+            <div class="loadout-slot" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('options')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico" id="slot-avatar-ico">🧩</div>
+                    <div class="loadout-slot-val" id="slot-nick-name">플레이어</div>
+                </div>
+                <div class="loadout-slot-label">프로필 아이콘</div>
+            </div>
+            <div class="loadout-slot" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('border')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico" id="slot-border-ico">🟡</div>
+                    <div class="loadout-slot-val" id="slot-border-name">골드 베벨</div>
+                </div>
+                <div class="loadout-slot-label">프로필 테두리</div>
+            </div>
+            <div class="loadout-slot" onmouseenter="window.SFX && SFX.hover()" onclick="openLoadoutSlotModal('options')">
+                <div class="loadout-slot-preview">
+                    <div class="loadout-slot-ico">⚙</div>
+                    <div class="loadout-slot-val">사운드 · 그래픽</div>
+                </div>
+                <div class="loadout-slot-label">닉네임 &amp; 설정</div>
+            </div>
+        </div>
+        <button class="loadout-rand-btn" onmouseenter="window.SFX && SFX.hover()" onclick="randomizeLoadout()">🎲 무작위 선택</button>
+    </div>
+</div>
+
+<!-- =========================================================
+     [화면 4] 인게임 테트리스 화면
+========================================================= -->
+<div id="game-screen" class="screen">
+    <div id="top-bar">
+        <button class="game-top-btn" onclick="openPauseModal()">⏸ 메뉴</button>
+        <div class="top-stat">MODE<b id="mode-txt" style="font-size:12px; color:#38f2ff;">랭크</b></div>
+        <div class="top-stat">SCORE<b id="score-txt">0</b></div>
+        <div class="top-stat">LEVEL<b id="level-txt">1</b></div>
+        <div class="top-stat">LINES<b id="lines-txt">0</b></div>
+        <div class="top-stat">🪙 COIN<b id="coin-txt">0</b></div>
+        <div class="top-stat">🔬 QUIZ<b id="quiz-progress-txt">3줄</b></div>
+    </div>
+
+    <div id="main-area">
+        <div id="side-panel">
+            <div class="mini-box"><span>HOLD</span><canvas class="mini-canvas" id="hold-canvas"></canvas></div>
+            <div class="mini-box"><span>NEXT</span><canvas class="mini-canvas" id="next-canvas"></canvas></div>
+            <div class="mini-box item-box empty" id="item-box-clearLine" ontouchstart="event.preventDefault(); useItem('clearLine');" onclick="useItem('clearLine')">
+                <span>줄삭제</span><div class="item-emoji">✨</div><div class="item-badge" id="item-count-clearLine">0</div>
+            </div>
+            <div class="mini-box item-box empty" id="item-box-summonI" ontouchstart="event.preventDefault(); useItem('summonI');" onclick="useItem('summonI')">
+                <span>막대소환</span><div class="item-emoji">📏</div><div class="item-badge" id="item-count-summonI">0</div>
+            </div>
+            <div class="mini-box item-box empty" id="item-box-slowDown" ontouchstart="event.preventDefault(); useItem('slowDown');" onclick="useItem('slowDown')">
+                <span>속도늦춤</span><div class="item-emoji">🐢</div><div class="item-badge" id="item-count-slowDown">0</div>
+            </div>
+        </div>
+        <div id="board-wrap"><canvas id="board"></canvas></div>
+    </div>
+
+    <div id="controls">
+        <button class="ctrl-btn" id="hold-btn" ontouchstart="event.preventDefault(); doHold();" onclick="doHold();">HOLD</button>
+        <button class="ctrl-btn" ontouchstart="event.preventDefault(); moveLeft();" onclick="moveLeft();">◀</button>
+        <button class="ctrl-btn" ontouchstart="event.preventDefault(); rotatePiece();" onclick="rotatePiece();">⟳</button>
+        <button class="ctrl-btn" ontouchstart="event.preventDefault(); moveRight();" onclick="moveRight();">▶</button>
+        <div class="spacer"></div>
+        <button class="ctrl-btn" ontouchstart="event.preventDefault(); softDrop();" onclick="softDrop();">▼</button>
+        <button class="ctrl-btn" id="hard-drop-btn" ontouchstart="event.preventDefault(); hardDrop();" onclick="hardDrop();">⤓</button>
+        <div class="spacer"></div>
+        <button class="ctrl-btn" id="shop-btn" ontouchstart="event.preventDefault(); openInGameShop();" onclick="openInGameShop();" title="매치 전술 상점">🏪</button>
+    </div>
+</div>
+
+<!-- =========================================================
+     공용 모달 / 오버레이 모음
+========================================================= -->
+<!-- 클라이언트 공용 모달 (배틀패스 / 순위표 / 일일미션 / 패치노트 / 로드아웃 슬롯) -->
+<div id="client-modal-backdrop" class="overlay-layer" onclick="if(event.target===this) closeClientModal()">
+    <div class="modal-card">
+        <div class="modal-head">
+            <h2 id="client-modal-title">알림</h2>
+            <button class="modal-close-btn" onclick="closeClientModal()">✕</button>
+        </div>
+        <div class="modal-body nice-scroll" id="client-modal-body"></div>
+    </div>
+</div>
+
+<!-- 최초 접속 닉네임 설정 모달 -->
+<div id="welcome-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:400px;">
+        <div class="modal-head"><h2>✨ TETRIS 클라이언트 환영합니다!</h2></div>
+        <div class="modal-body">
+            <p style="margin-top:0; font-size:13px; color:#cbd5e1; line-height:1.5;">처음 오셨군요! 클라이언트에서 사용할 닉네임과 프로필 아이콘을 정해주세요.</p>
+            <div class="setting-group">
+                <label class="setting-label">닉네임 (2~12자)</label>
+                <input type="text" id="welcome-nick-input" class="text-input" maxlength="12" placeholder="닉네임을 입력하세요">
+            </div>
+            <div class="setting-group">
+                <label class="setting-label">프로필 아이콘</label>
+                <div class="avatar-picker" id="welcome-avatar-picker"></div>
+            </div>
+            <button class="big-btn gold" style="width:100%; margin-top:8px;" onclick="confirmWelcomeProfile()">입장하기</button>
+        </div>
+    </div>
+</div>
+
+<!-- 인게임 일시정지 모달 -->
+<div id="pause-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:340px;">
+        <div class="modal-head"><h2>⏸ 일시정지</h2></div>
+        <div class="modal-body" style="text-align:center;">
+            <p id="pause-desc" style="color:#cbd5e1; font-size:13px; margin-bottom:18px;">게임을 계속 진행하시겠습니까?</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="big-btn" onclick="resumeFromPause()">▶ 계속하기</button>
+                <button class="big-btn secondary" onclick="restartCurrentMatch()">🔄 다시 시작</button>
+                <button class="big-btn secondary" onclick="returnToLobby()">🏠 로비로 나가기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 인게임 퀴즈 오버레이 -->
+<div id="quiz-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:420px;">
+        <div class="modal-head"><h2>🔬 과학 보너스 퀴즈!</h2></div>
+        <div class="modal-body" style="text-align:center;">
+            <div id="quiz-question" style="font-size:14px; line-height:1.6; color:#f0e6ff; margin-bottom:14px;"></div>
+            <div id="quiz-options"></div>
+            <div id="quiz-feedback" style="font-weight:bold; margin:10px 0; min-height:20px; font-size:13px;"></div>
+            <button class="big-btn" id="quiz-continue-btn" style="display:none;" onclick="afterQuiz()">계속하기</button>
+        </div>
+    </div>
+</div>
+
+<!-- 인게임 전술 상점 (매치 코인 전용) -->
+<div id="shop-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:420px;">
+        <div class="modal-head">
+            <h2>🏪 매치 전술 상점</h2>
+            <button class="modal-close-btn" onclick="closeInGameShop()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div style="text-align:center; font-size:14px; color:#ffd76b; font-weight:800; margin-bottom:12px;">
+                🪙 보유 매치 코인: <span id="shop-coin-txt">0</span>
+            </div>
+            <div id="shop-list"></div>
+            <div style="text-align:center; margin-top:10px;">
+                <button class="big-btn secondary" onclick="closeInGameShop()">닫기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 인게임 게임 오버 오버레이 -->
+<div id="gameover-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:400px;">
+        <div class="modal-head"><h2 id="gameover-title">💥 게임 오버</h2></div>
+        <div class="modal-body" style="text-align:center;">
+            <div id="gameover-summary" style="font-size:13px; color:#e2e8f0; line-height:1.6; margin-bottom:14px;"></div>
+            <div style="display:flex; gap:10px; justify-content:center;">
+                <button class="big-btn" onclick="restartCurrentMatch()">🔄 다시 도전</button>
+                <button class="big-btn secondary" onclick="returnToLobby()">🏠 로비로</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 토스트 알림 -->
+<div id="toast-msg"></div>
+
+<script>
+/* =========================================================
+   [SECTION 0] AAA 시네마틱 헥스텍 사운드 엔진 (SFX + Korobeiniki BGM)
+========================================================= */
+const AudioEngine = (() => {
+    let ctx = null;
+    let whiteNoiseBuf = null;
+    let pinkNoiseBuf = null;
+    let reverbNode = null;
+    let sfxMaster = null;
+    let sfxReverbSend = null;
+    let distCurveSoft = null;
+    let distCurveHard = null;
+    let lastHoverTime = 0;
+
+    function makeDistortionCurve(amount) {
+        const samples = 44100;
+        const curve = new Float32Array(samples);
+        for (let i = 0; i < samples; i++) {
+            const x = (i * 2) / samples - 1;
+            curve[i] = ((3 + amount) * x * 20 * (Math.PI / 180)) / (Math.PI + amount * Math.abs(x));
+        }
+        return curve;
+    }
+
+    function createImpulseResponse(c, duration = 1.6, decay = 2.8) {
+        const rate = c.sampleRate;
+        const length = Math.floor(rate * duration);
+        const impulse = c.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+            const data = impulse.getChannelData(ch);
+            let lp = 0;
+            for (let i = 0; i < length; i++) {
+                const env = Math.pow(1 - i / length, decay);
+                const white = Math.random() * 2 - 1;
+                lp = lp * 0.62 + white * 0.38;
+                data[i] = lp * env;
+            }
+        }
+        return impulse;
+    }
+
+    function getCtx() {
+        if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+
+            // SFX 마스터 컴프레서 & 리버브 버스 구축
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.003;
+            comp.release.value = 0.18;
+            comp.connect(ctx.destination);
+
+            sfxMaster = ctx.createGain();
+            sfxMaster.gain.value = 0.92;
+            sfxMaster.connect(comp);
+
+            reverbNode = ctx.createConvolver();
+            reverbNode.buffer = createImpulseResponse(ctx, 1.55, 2.9);
+
+            const reverbTone = ctx.createBiquadFilter();
+            reverbTone.type = 'lowpass';
+            reverbTone.frequency.value = 3400;
+
+            sfxReverbSend = ctx.createGain();
+            sfxReverbSend.gain.value = 0.42;
+            sfxReverbSend.connect(reverbNode);
+            reverbNode.connect(reverbTone);
+            reverbTone.connect(comp);
+
+            // 화이트 노이즈 버퍼 (날카로운 메탈릭 클릭, 전기 스파크, 슬래시)
+            const len = Math.floor(ctx.sampleRate * 1.6);
+            whiteNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const wd = whiteNoiseBuf.getChannelData(0);
+            for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1;
+
+            // 핑크 노이즈 버퍼 (스톤 마찰, 에어 후쉬, 화염 폭발, 묵직한 타격)
+            pinkNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+            const pd = pinkNoiseBuf.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < len; i++) {
+                const w = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + w * 0.0555179;
+                b1 = 0.99332 * b1 + w * 0.0750759;
+                b2 = 0.96900 * b2 + w * 0.1538520;
+                b3 = 0.86650 * b3 + w * 0.3104856;
+                b4 = 0.55000 * b4 + w * 0.5329522;
+                b5 = -0.7616 * b5 - w * 0.0168980;
+                pd[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+                b6 = w * 0.115926;
+            }
+
+            distCurveSoft = makeDistortionCurve(32);
+            distCurveHard = makeDistortionCurve(120);
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+    }
+
+    function sfxOn() { return typeof clientState === 'undefined' || clientState.settings.sound !== false; }
+    function bgmOn() { return typeof clientState === 'undefined' || clientState.settings.bgm !== false; }
+
+    function connectOut(node, wet = 0) {
+        node.connect(sfxMaster);
+        if (wet > 0 && sfxReverbSend) {
+            const send = ctx.createGain();
+            send.gain.value = wet;
+            node.connect(send);
+            send.connect(sfxReverbSend);
+        }
+    }
+
+    // 묵직한 서브 베이스 임팩트 (옵션: 웨이브쉐이퍼 디스토션)
+    function subPunch({ freq = 135, freqEnd = 34, dur = 0.2, vol = 0.32, delay = 0, drive = 'soft', wet = 0.12 }) {
+        if (!sfxOn()) return;
+        const c = getCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+
+        const osc = c.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(18, freqEnd), t + dur);
+
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(vol, t + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(drive === 'hard' ? 420 : 280, t);
+
+        if (drive) {
+            const shaper = c.createWaveShaper();
+            shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
+            shaper.oversample = '2x';
+            osc.connect(shaper);
+            shaper.connect(lp);
+        } else {
+            osc.connect(lp);
+        }
+        lp.connect(gain);
+        connectOut(gain, wet);
+
+        osc.start(t);
+        osc.stop(t + dur + 0.03);
+    }
+
+    // 필터드 화이트/핑크 노이즈 폴리 (클릭, 스톤 마찰, 에어 후쉬, 폭발)
+    function foleyNoise({ pink = false, dur = 0.05, vol = 0.16, delay = 0, attack = 0.002, filterType = 'bandpass', freq = 3200, freqEnd = null, q = 2.0, drive = null, wet = 0 }) {
+        if (!sfxOn()) return;
+        const c = getCtx();
+        if (!c) return;
+        const buf = pink ? pinkNoiseBuf : whiteNoiseBuf;
+        if (!buf) return;
+        const t = c.currentTime + delay;
+
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const startOffset = Math.random() * Math.max(0.05, buf.duration - dur - 0.1);
+
+        const filt = c.createBiquadFilter();
+        filt.type = filterType;
+        filt.frequency.setValueAtTime(freq, t);
+        if (freqEnd !== null) filt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
+        filt.Q.setValueAtTime(q, t);
+
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.45));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        if (drive) {
+            const shaper = c.createWaveShaper();
+            shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
+            src.connect(filt);
+            filt.connect(shaper);
+            shaper.connect(gain);
+        } else {
+            src.connect(filt);
+            filt.connect(gain);
+        }
+        connectOut(gain, wet);
+
+        src.start(t, startOffset, dur + 0.03);
+    }
+
+    // 비화성 메탈릭 FM 합성 (강철 / 청동 / 헥스텍 공명 - 1 : 1.414 : 2.76 비율)
+    function metalFM({ freq = 420, ratio = 1.414, modIndex = 2.6, dur = 0.18, vol = 0.11, delay = 0, freqEnd = null, filterType = 'bandpass', filterFreq = 2200, q = 1.8, wet = 0.25 }) {
+        if (!sfxOn()) return;
+        const c = getCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+
+        const carrier = c.createOscillator();
+        const mod = c.createOscillator();
+        const modGain = c.createGain();
+        const filt = c.createBiquadFilter();
+        const gain = c.createGain();
+
+        carrier.type = 'sine';
+        mod.type = 'triangle';
+
+        carrier.frequency.setValueAtTime(freq, t);
+        mod.frequency.setValueAtTime(freq * ratio, t);
+        if (freqEnd !== null) {
+            carrier.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t + dur);
+            mod.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd * ratio), t + dur);
+        }
+
+        modGain.gain.setValueAtTime(freq * modIndex, t);
+        modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * 0.08), t + dur);
+
+        filt.type = filterType;
+        filt.frequency.setValueAtTime(filterFreq, t);
+        filt.Q.setValueAtTime(q, t);
+
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(vol, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        mod.connect(modGain);
+        modGain.connect(carrier.frequency);
+        carrier.connect(filt);
+        filt.connect(gain);
+        connectOut(gain, wet);
+
+        mod.start(t);
+        carrier.start(t);
+        mod.stop(t + dur + 0.03);
+        carrier.stop(t + dur + 0.03);
+    }
+
+    // 묵직한 브라스/헥스텍 레이어 (저역 로어 및 승급 팡파르)
+    function darkBrass({ freq = 146.83, freqEnd = null, dur = 0.45, vol = 0.12, delay = 0, filterFreq = 950, drive = 'soft', wet = 0.35 }) {
+        if (!sfxOn()) return;
+        const c = getCtx();
+        if (!c) return;
+        const t = c.currentTime + delay;
+
+        [-7, 7].forEach(det => {
+            const osc = c.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.detune.setValueAtTime(det, t);
+            if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), t + dur);
+
+            const filt = c.createBiquadFilter();
+            filt.type = 'lowpass';
+            filt.frequency.setValueAtTime(filterFreq * 0.45, t);
+            filt.frequency.exponentialRampToValueAtTime(filterFreq, t + Math.min(0.08, dur * 0.3));
+            filt.frequency.exponentialRampToValueAtTime(Math.max(140, filterFreq * 0.3), t + dur);
+            filt.Q.value = 1.6;
+
+            const gain = c.createGain();
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(vol * 0.5, t + Math.min(0.035, dur * 0.2));
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+            if (drive) {
+                const shaper = c.createWaveShaper();
+                shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
+                osc.connect(shaper);
+                shaper.connect(filt);
+            } else {
+                osc.connect(filt);
+            }
+            filt.connect(gain);
+            connectOut(gain, wet);
+
+            osc.start(t);
+            osc.stop(t + dur + 0.04);
+        });
+    }
+
+    const SFX = {
+        // 초정밀 드라이 10ms 메탈릭 틱 (정제된 UI 호버)
+        hover() {
+            const now = performance.now();
+            if (now - lastHoverTime < 45) return;
+            lastHoverTime = now;
+            foleyNoise({ pink: false, dur: 0.011, vol: 0.055, filterType: 'bandpass', freq: 4200, q: 4.5, wet: 0 });
+            metalFM({ freq: 2450, ratio: 2.76, modIndex: 1.4, dur: 0.014, vol: 0.022, filterType: 'highpass', filterFreq: 2600, wet: 0 });
+        },
+
+        // TFT 스타일 플레이 버튼 호버: 깊은 상승 에너지/에어 후쉬 + 저역 청동 공명
+        playHover() {
+            const now = performance.now();
+            if (now - lastHoverTime < 110) return;
+            lastHoverTime = now;
+            foleyNoise({ pink: true, dur: 0.28, vol: 0.13, attack: 0.06, filterType: 'bandpass', freq: 340, freqEnd: 2400, q: 2.4, wet: 0.35 });
+            metalFM({ freq: 112, freqEnd: 168, ratio: 1.414, modIndex: 1.6, dur: 0.26, vol: 0.075, filterType: 'lowpass', filterFreq: 680, wet: 0.3 });
+            foleyNoise({ pink: false, dur: 0.025, vol: 0.05, filterType: 'highpass', freq: 3600, wet: 0.1 });
+        },
+
+        // LoL/TFT 헥스텍 '플레이' 버튼 전용 클릭음 (4레이어 정밀 합성)
+        playClick() {
+            if (!sfxOn()) return;
+            const c = getCtx();
+            if (!c) return;
+            const t = c.currentTime;
+
+            // 1. 날카로운 메탈릭/메카니컬 래치 스냅 트랜지언트 (2.5kHz~7kHz 노이즈 + 22ms 1800Hz->320Hz 임펄스)
+            foleyNoise({ pink: false, dur: 0.026, vol: 0.24, attack: 0.001, filterType: 'bandpass', freq: 4400, freqEnd: 6800, q: 0.9, wet: 0.14 });
+            foleyNoise({ pink: false, dur: 0.018, vol: 0.18, attack: 0.001, filterType: 'highpass', freq: 2600, wet: 0.1 });
+            const snapOsc = c.createOscillator();
+            const snapGain = c.createGain();
+            snapOsc.type = 'triangle';
+            snapOsc.frequency.setValueAtTime(1800, t);
+            snapOsc.frequency.exponentialRampToValueAtTime(320, t + 0.022);
+            snapGain.gain.setValueAtTime(0.0001, t);
+            snapGain.gain.linearRampToValueAtTime(0.26, t + 0.0015);
+            snapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
+            snapOsc.connect(snapGain);
+            connectOut(snapGain, 0.08);
+            snapOsc.start(t);
+            snapOsc.stop(t + 0.03);
+
+            // 2. 묵직한 로우-미드 브라스 펀치 쓰드 (155Hz->52Hz 사인/트라이앵글 + 소프트 웨이브쉐이퍼, 160ms)
+            subPunch({ freq: 155, freqEnd: 52, dur: 0.16, vol: 0.36, drive: 'soft', wet: 0.18 });
+            const bodyOsc = c.createOscillator();
+            const bodyShaper = c.createWaveShaper();
+            const bodyLp = c.createBiquadFilter();
+            const bodyGain = c.createGain();
+            bodyOsc.type = 'triangle';
+            bodyOsc.frequency.setValueAtTime(155, t);
+            bodyOsc.frequency.exponentialRampToValueAtTime(52, t + 0.16);
+            bodyShaper.curve = distCurveSoft;
+            bodyShaper.oversample = '2x';
+            bodyLp.type = 'lowpass';
+            bodyLp.frequency.setValueAtTime(540, t);
+            bodyLp.frequency.exponentialRampToValueAtTime(190, t + 0.16);
+            bodyGain.gain.setValueAtTime(0.0001, t);
+            bodyGain.gain.linearRampToValueAtTime(0.22, t + 0.004);
+            bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.165);
+            bodyOsc.connect(bodyShaper);
+            bodyShaper.connect(bodyLp);
+            bodyLp.connect(bodyGain);
+            connectOut(bodyGain, 0.16);
+            bodyOsc.start(t);
+            bodyOsc.stop(t + 0.18);
+
+            // 3. 타이트한 에어리 메탈릭 헥스텍 쉬머 (4200Hz->5500Hz 밴드패스 노이즈, Q=4, 180ms)
+            foleyNoise({ pink: false, dur: 0.18, vol: 0.14, attack: 0.006, filterType: 'bandpass', freq: 4200, freqEnd: 5500, q: 4.0, wet: 0.42 });
+
+            // 4. 차가운 크리스탈 스틸/헥스텍 차임 테일 (880Hz / 1046Hz / 1318Hz 비화성 FM -> 스테레오 리버브 450ms)
+            metalFM({ freq: 880,  ratio: 1.414, modIndex: 2.3, dur: 0.44, vol: 0.095, delay: 0.008, filterType: 'bandpass', filterFreq: 2400, q: 1.8, wet: 0.62 });
+            metalFM({ freq: 1046, ratio: 2.76,  modIndex: 1.9, dur: 0.46, vol: 0.072, delay: 0.016, filterType: 'highpass', filterFreq: 1900, q: 1.2, wet: 0.66 });
+            metalFM({ freq: 1318, ratio: 1.414, modIndex: 1.6, dur: 0.48, vol: 0.062, delay: 0.024, filterType: 'highpass', filterFreq: 2200, q: 1.2, wet: 0.7 });
+        },
+
+        // 묵직한 헥스텍 메카니컬 래치 클릭
+        click() {
+            foleyNoise({ pink: false, dur: 0.016, vol: 0.13, filterType: 'bandpass', freq: 3100, q: 2.2, wet: 0.05 });
+            subPunch({ freq: 98, freqEnd: 46, dur: 0.065, vol: 0.18, drive: 'soft', wet: 0.05 });
+            metalFM({ freq: 620, ratio: 1.414, modIndex: 2.0, dur: 0.055, vol: 0.05, filterType: 'bandpass', filterFreq: 1600, wet: 0.08 });
+        },
+
+        // 낮고 둔탁한 메카니컬 릴리즈 (뒤로가기)
+        back() {
+            foleyNoise({ pink: true, dur: 0.09, vol: 0.12, filterType: 'bandpass', freq: 1450, freqEnd: 320, q: 1.6, wet: 0.1 });
+            subPunch({ freq: 118, freqEnd: 44, dur: 0.085, vol: 0.16, drive: null, wet: 0.08 });
+        },
+
+        // 금속 기어/아머 탭 전환
+        tab() {
+            foleyNoise({ pink: false, dur: 0.014, vol: 0.09, filterType: 'bandpass', freq: 3900, q: 3.0 });
+            metalFM({ freq: 920, ratio: 2.76, modIndex: 1.8, dur: 0.045, vol: 0.05, filterType: 'bandpass', filterFreq: 2400, wet: 0.08 });
+        },
+
+        // 모달 슬라이드 오픈/클로즈
+        modalOpen() {
+            foleyNoise({ pink: true, dur: 0.14, vol: 0.11, attack: 0.02, filterType: 'bandpass', freq: 520, freqEnd: 2200, q: 2.0, wet: 0.25 });
+            metalFM({ freq: 480, ratio: 1.414, modIndex: 1.9, dur: 0.11, vol: 0.05, filterType: 'bandpass', filterFreq: 1800, wet: 0.22 });
+        },
+        modalClose() {
+            foleyNoise({ pink: true, dur: 0.1, vol: 0.1, filterType: 'bandpass', freq: 1600, freqEnd: 360, q: 1.8, wet: 0.14 });
+            subPunch({ freq: 105, freqEnd: 46, dur: 0.07, vol: 0.13, drive: null, wet: 0.08 });
+        },
+
+        // 묵직한 석판/금속 플레이트 슬라이딩 & 잠금 (게임 모드 선택)
+        selectMode(mode) {
+            const pitchMap = { normal: 1.0, ranked: 1.15, speed: 1.3, quiz: 1.08 };
+            const p = pitchMap[mode] || 1.0;
+            foleyNoise({ pink: true, dur: 0.11, vol: 0.16, filterType: 'bandpass', freq: 650 * p, freqEnd: 1650 * p, q: 1.5, drive: 'soft', wet: 0.18 });
+            subPunch({ freq: 122 * p, freqEnd: 40, dur: 0.13, vol: 0.26, delay: 0.02, drive: 'soft', wet: 0.16 });
+            metalFM({ freq: 520 * p, ratio: 1.414, modIndex: 2.8, dur: 0.14, vol: 0.09, delay: 0.025, filterType: 'bandpass', filterFreq: 2100, wet: 0.28 });
+            foleyNoise({ pink: false, dur: 0.018, vol: 0.13, delay: 0.028, filterType: 'highpass', freq: 3400, wet: 0.12 });
+        },
+
+        // 정밀 아머/기어 장착 클릭
+        equip() {
+            subPunch({ freq: 125, freqEnd: 48, dur: 0.08, vol: 0.2, drive: 'soft', wet: 0.08 });
+            foleyNoise({ pink: false, dur: 0.02, vol: 0.12, delay: 0.012, filterType: 'bandpass', freq: 4400, q: 2.8 });
+            metalFM({ freq: 780, ratio: 2.76, modIndex: 2.4, dur: 0.11, vol: 0.085, delay: 0.015, filterType: 'bandpass', filterFreq: 2400, wet: 0.22 });
+        },
+
+        // 무작위 선택 메탈릭 기어 캐스케이드
+        randomize() {
+            [520, 680, 860, 1120].forEach((f, i) => {
+                foleyNoise({ pink: false, dur: 0.014, vol: 0.08, delay: i * 0.042, filterType: 'bandpass', freq: 3600 + i * 400, q: 3 });
+                metalFM({ freq: f, ratio: 2.76, modIndex: 2.0, dur: 0.06, vol: 0.055, delay: i * 0.042, filterType: 'bandpass', filterFreq: 2400, wet: 0.15 });
+            });
+        },
+
+        // 거대한 시네마틱 헥스텍 락인 + 헤비 서브 붐 + 스틸 쉬머 ('게임 시작' 확장 변형)
+        start() {
+            this.playClick();
+            foleyNoise({ pink: true, dur: 0.28, vol: 0.22, filterType: 'bandpass', freq: 460, freqEnd: 3600, q: 1.5, drive: 'soft', wet: 0.4 });
+            subPunch({ freq: 142, freqEnd: 30, dur: 0.46, vol: 0.44, delay: 0.012, drive: 'hard', wet: 0.38 });
+            darkBrass({ freq: 146.83, dur: 0.48, vol: 0.14, delay: 0.02, filterFreq: 1200, drive: 'soft', wet: 0.48 });
+            metalFM({ freq: 1760, ratio: 2.76, modIndex: 1.8, dur: 0.54, vol: 0.055, delay: 0.035, filterType: 'highpass', filterFreq: 2400, wet: 0.72 });
+        },
+
+        pause() {
+            subPunch({ freq: 115, freqEnd: 42, dur: 0.11, vol: 0.2, drive: null, wet: 0.15 });
+            foleyNoise({ pink: true, dur: 0.09, vol: 0.11, filterType: 'lowpass', freq: 1200, freqEnd: 280, wet: 0.15 });
+        },
+        resume() {
+            foleyNoise({ pink: true, dur: 0.09, vol: 0.11, filterType: 'bandpass', freq: 420, freqEnd: 1850, wet: 0.18 });
+            metalFM({ freq: 640, ratio: 1.414, modIndex: 1.8, dur: 0.09, vol: 0.06, filterType: 'bandpass', filterFreq: 2100, wet: 0.2 });
+        },
+
+        // 기계식 키보드 스위치 느낌의 드라이·택타일 클릭 (음정 삐소리 제로!)
+        move() {
+            foleyNoise({ pink: false, dur: 0.012, vol: 0.11, filterType: 'bandpass', freq: 3800, q: 2.4, wet: 0 });
+            subPunch({ freq: 155, freqEnd: 68, dur: 0.018, vol: 0.09, drive: null, wet: 0 });
+        },
+
+        // 날카로운 메탈릭 래칫/기어 스냅 (블록 회전)
+        rotate() {
+            foleyNoise({ pink: false, dur: 0.014, vol: 0.12, filterType: 'bandpass', freq: 4600, q: 3.2, wet: 0.04 });
+            foleyNoise({ pink: false, dur: 0.018, vol: 0.09, delay: 0.014, filterType: 'bandpass', freq: 2900, q: 2.4, wet: 0.05 });
+            metalFM({ freq: 860, freqEnd: 1180, ratio: 2.76, modIndex: 2.2, dur: 0.045, vol: 0.06, filterType: 'highpass', filterFreq: 1600, wet: 0.08 });
+        },
+
+        // 묵직하고 짧은 저역 덤프 (소프트 드롭)
+        softDrop() {
+            foleyNoise({ pink: false, dur: 0.011, vol: 0.12, filterType: 'bandpass', freq: 2800, q: 2.8, wet: 0 });
+            subPunch({ freq: 135, freqEnd: 58, dur: 0.032, vol: 0.15, drive: null, wet: 0 });
+        },
+
+        // 블록 안착 시 묵직한 메카니컬 쓰드 + 1800Hz 메탈릭 래치 클릭
+        lock() {
+            if (!sfxOn()) return;
+            const c = getCtx();
+            if (!c) return;
+            const t = c.currentTime;
+
+            // 1. 190Hz -> 55Hz 펀치감 있는 로우-미드 바디 (소프트 웨이브쉐이퍼 새추레이션)
+            subPunch({ freq: 190, freqEnd: 55, dur: 0.11, vol: 0.36, drive: 'soft', wet: 0.1 });
+            const bodyOsc = c.createOscillator();
+            const bodyShaper = c.createWaveShaper();
+            const bodyLp = c.createBiquadFilter();
+            const bodyGain = c.createGain();
+            bodyOsc.type = 'triangle';
+            bodyOsc.frequency.setValueAtTime(190, t);
+            bodyOsc.frequency.exponentialRampToValueAtTime(55, t + 0.095);
+            bodyShaper.curve = distCurveSoft;
+            bodyShaper.oversample = '2x';
+            bodyLp.type = 'lowpass';
+            bodyLp.frequency.setValueAtTime(620, t);
+            bodyGain.gain.setValueAtTime(0.0001, t);
+            bodyGain.gain.linearRampToValueAtTime(0.22, t + 0.003);
+            bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+            bodyOsc.connect(bodyShaper);
+            bodyShaper.connect(bodyLp);
+            bodyLp.connect(bodyGain);
+            connectOut(bodyGain, 0.08);
+            bodyOsc.start(t);
+            bodyOsc.stop(t + 0.115);
+
+            // 2. 선명한 1800Hz 쇼트 메탈릭 래치 클릭
+            metalFM({ freq: 1800, freqEnd: 1120, ratio: 2.76, modIndex: 1.9, dur: 0.038, vol: 0.12, filterType: 'bandpass', filterFreq: 2100, q: 2.2, wet: 0.12 });
+
+            // 3. 짧고 단단한 필터드 노이즈 임팩트
+            foleyNoise({ pink: true, dur: 0.042, vol: 0.18, filterType: 'bandpass', freq: 1450, freqEnd: 480, q: 1.3, drive: 'soft', wet: 0.08 });
+        },
+
+        // 헤비 헥스텍 슬램 (하드 드롭): 135Hz -> 32Hz 디스토션 서브 + 2.4kHz 메탈릭 스냅 + 크랙 노이즈
+        hardDrop() {
+            subPunch({ freq: 135, freqEnd: 32, dur: 0.22, vol: 0.46, drive: 'hard', wet: 0.22 });
+            metalFM({ freq: 2400, freqEnd: 980, ratio: 2.76, modIndex: 2.5, dur: 0.055, vol: 0.14, filterType: 'highpass', filterFreq: 1800, wet: 0.18 });
+            foleyNoise({ pink: false, dur: 0.045, vol: 0.26, filterType: 'bandpass', freq: 2400, freqEnd: 620, q: 1.2, drive: 'soft', wet: 0.2 });
+            foleyNoise({ pink: true, dur: 0.11, vol: 0.2, filterType: 'lowpass', freq: 950, freqEnd: 150, wet: 0.16 });
+        },
+
+        // 날카로운 메탈릭 홀스터 후쉬 + 락 클릭 (홀드)
+        hold() {
+            foleyNoise({ pink: true, dur: 0.095, vol: 0.13, filterType: 'bandpass', freq: 720, freqEnd: 2800, q: 2.4, wet: 0.14 });
+            metalFM({ freq: 690, ratio: 1.414, modIndex: 2.3, dur: 0.085, vol: 0.075, delay: 0.035, filterType: 'bandpass', filterFreq: 2300, wet: 0.18 });
+            foleyNoise({ pink: false, dur: 0.015, vol: 0.1, delay: 0.038, filterType: 'highpass', freq: 3800 });
+        },
+
+        // 5종 펑펑 효과 전용 시네마틱 임팩트 (줄 수에 따라 무게감 확장)
+        boom(boomId, cnt = 1) {
+            const mult = 1 + (Math.min(4, Math.max(1, cnt)) - 1) * 0.16;
+            if (boomId === 'neon') {
+                // 네온 폭발: 고전압 플라즈마 크래클 + 급강하 전기 재프 + 서브 펀치
+                subPunch({ freq: 155, freqEnd: 36, dur: 0.24, vol: 0.34 * mult, drive: 'hard', wet: 0.25 });
+                foleyNoise({ pink: false, dur: 0.19, vol: 0.22, filterType: 'bandpass', freq: 4800, freqEnd: 950, q: 1.4, drive: 'hard', wet: 0.32 });
+                metalFM({ freq: 1050, freqEnd: 78, ratio: 2.76, modIndex: 4.5, dur: 0.18, vol: 0.13, filterType: 'bandpass', filterFreq: 2800, wet: 0.35 });
+                if (cnt >= 2) {
+                    foleyNoise({ pink: false, dur: 0.12, vol: 0.18, delay: 0.07, filterType: 'highpass', freq: 3600, drive: 'hard', wet: 0.38 });
+                }
+            } else if (boomId === 'fire') {
+                // 화염 폭풍: 깊은 폭발성 파이어볼 로어 + 헤비 서브 충격파
+                subPunch({ freq: 118, freqEnd: 26, dur: 0.38, vol: 0.42 * mult, drive: 'hard', wet: 0.38 });
+                foleyNoise({ pink: true, dur: 0.42, vol: 0.28 * mult, attack: 0.008, filterType: 'bandpass', freq: 1550, freqEnd: 170, q: 0.9, drive: 'hard', wet: 0.45 });
+                foleyNoise({ pink: false, dur: 0.24, vol: 0.14, delay: 0.04, filterType: 'bandpass', freq: 2600, freqEnd: 600, q: 1.2, wet: 0.32 });
+                darkBrass({ freq: 88, freqEnd: 52, dur: 0.34, vol: 0.14, filterFreq: 680, drive: 'hard', wet: 0.35 });
+            } else if (boomId === 'galaxy') {
+                // 은하수 별빛: 중력장 내파 + 깊은 울림의 어두운 메탈릭 섀터
+                foleyNoise({ pink: true, dur: 0.22, vol: 0.17, attack: 0.09, filterType: 'bandpass', freq: 260, freqEnd: 2400, q: 2.5, wet: 0.55 });
+                subPunch({ freq: 94, freqEnd: 24, dur: 0.42, vol: 0.36 * mult, delay: 0.04, drive: 'soft', wet: 0.48 });
+                metalFM({ freq: 540, freqEnd: 380, ratio: 1.414, modIndex: 3.4, dur: 0.48, vol: 0.11, delay: 0.05, filterType: 'bandpass', filterFreq: 1900, wet: 0.68 });
+                metalFM({ freq: 1280, ratio: 2.76, modIndex: 2.2, dur: 0.42, vol: 0.07, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.72 });
+            } else if (boomId === 'mythic_dragon') {
+                // 신화 용의 숨결: 보스급 시네마틱 임팩트 + 로우 브라스 포효 + 화염 테일
+                subPunch({ freq: 145, freqEnd: 24, dur: 0.52, vol: 0.46 * mult, drive: 'hard', wet: 0.48 });
+                darkBrass({ freq: 98, freqEnd: 62, dur: 0.54, vol: 0.2, delay: 0.01, filterFreq: 1050, drive: 'hard', wet: 0.55 });
+                darkBrass({ freq: 146.83, freqEnd: 110, dur: 0.46, vol: 0.13, delay: 0.03, filterFreq: 1350, drive: 'soft', wet: 0.55 });
+                foleyNoise({ pink: true, dur: 0.48, vol: 0.26, delay: 0.02, filterType: 'bandpass', freq: 2100, freqEnd: 220, q: 1.1, drive: 'hard', wet: 0.55 });
+                metalFM({ freq: 415, ratio: 1.414, modIndex: 3.8, dur: 0.58, vol: 0.11, delay: 0.03, filterType: 'bandpass', filterFreq: 2100, wet: 0.65 });
+            } else {
+                // 기본 황금빛 섬광: 날카로운 크리스탈/강철 파쇄 + 딥 서브 임팩트 + 청동 링
+                subPunch({ freq: 128, freqEnd: 34, dur: 0.26, vol: 0.34 * mult, drive: 'soft', wet: 0.28 });
+                foleyNoise({ pink: false, dur: 0.14, vol: 0.18, filterType: 'highpass', freq: 2900, wet: 0.35 });
+                metalFM({ freq: 680, ratio: 1.414, modIndex: 3.0, dur: 0.32, vol: 0.11, filterType: 'bandpass', filterFreq: 2400, wet: 0.45 });
+                metalFM({ freq: 1320, ratio: 2.76, modIndex: 2.2, dur: 0.28, vol: 0.075, delay: 0.025, filterType: 'highpass', filterFreq: 2200, wet: 0.5 });
+            }
+        },
+
+        // 아이템 1 (줄 삭제): 에너지 카타나 슬래시 + 콜드 스틸 링
+        itemClear() {
+            foleyNoise({ pink: false, dur: 0.22, vol: 0.22, attack: 0.004, filterType: 'highpass', freq: 1200, freqEnd: 7600, q: 1.4, wet: 0.42 });
+            metalFM({ freq: 1420, freqEnd: 980, ratio: 2.76, modIndex: 3.4, dur: 0.34, vol: 0.12, delay: 0.015, filterType: 'highpass', filterFreq: 1800, wet: 0.52 });
+            subPunch({ freq: 130, freqEnd: 38, dur: 0.18, vol: 0.24, drive: 'soft', wet: 0.22 });
+        },
+
+        // 아이템 2 (막대 소환): 헤비 모루/궤도 낙하 + 강철 모루 공명
+        itemSummon() {
+            subPunch({ freq: 162, freqEnd: 29, dur: 0.32, vol: 0.4, drive: 'hard', wet: 0.32 });
+            foleyNoise({ pink: true, dur: 0.12, vol: 0.2, filterType: 'bandpass', freq: 1500, freqEnd: 360, drive: 'soft', wet: 0.25 });
+            metalFM({ freq: 580, ratio: 1.414, modIndex: 3.6, dur: 0.48, vol: 0.13, delay: 0.01, filterType: 'bandpass', filterFreq: 2200, wet: 0.55 });
+            metalFM({ freq: 1160, ratio: 2.76, modIndex: 2.4, dur: 0.4, vol: 0.08, delay: 0.02, filterType: 'highpass', filterFreq: 1900, wet: 0.58 });
+        },
+
+        // 아이템 3 (속도 늦춤): 깊은 시네마틱 타임-다일레이션 베이스 드롭 + 필터드 후쉬
+        itemSlow() {
+            subPunch({ freq: 118, freqEnd: 26, dur: 0.58, vol: 0.38, drive: 'soft', wet: 0.45 });
+            foleyNoise({ pink: true, dur: 0.52, vol: 0.19, attack: 0.03, filterType: 'lowpass', freq: 2400, freqEnd: 160, q: 2.2, wet: 0.45 });
+            darkBrass({ freq: 165, freqEnd: 55, dur: 0.54, vol: 0.12, filterFreq: 950, drive: 'soft', wet: 0.42 });
+        },
+
+        // 퀴즈 등장: 날카로운 메탈릭 소나/얼럿 핑 + 리버브
+        quizOpen() {
+            foleyNoise({ pink: false, dur: 0.016, vol: 0.12, filterType: 'highpass', freq: 3800, wet: 0.2 });
+            metalFM({ freq: 1180, ratio: 1.414, modIndex: 2.2, dur: 0.55, vol: 0.11, filterType: 'bandpass', filterFreq: 2300, q: 2.5, wet: 0.62 });
+            subPunch({ freq: 95, freqEnd: 46, dur: 0.18, vol: 0.16, drive: null, wet: 0.25 });
+        },
+
+        // 퀴즈 정답: 중후한 청동/헥스텍 확인 화음 + 차가운 강철 쉬머 (귀여움 제로!)
+        correct() {
+            subPunch({ freq: 110, freqEnd: 44, dur: 0.22, vol: 0.22, drive: 'soft', wet: 0.25 });
+            darkBrass({ freq: 220, dur: 0.42, vol: 0.13, filterFreq: 1250, drive: null, wet: 0.45 });
+            darkBrass({ freq: 329.63, dur: 0.46, vol: 0.11, delay: 0.05, filterFreq: 1600, drive: null, wet: 0.48 });
+            metalFM({ freq: 880, ratio: 1.414, modIndex: 1.8, dur: 0.38, vol: 0.08, delay: 0.07, filterType: 'highpass', filterFreq: 1700, wet: 0.55 });
+        },
+
+        // 퀴즈 오답: 거친 무쇠 충돌음 + 디스토션 저역 버저 덤프
+        wrong() {
+            subPunch({ freq: 128, freqEnd: 48, dur: 0.28, vol: 0.32, drive: 'hard', wet: 0.22 });
+            metalFM({ freq: 245, freqEnd: 175, ratio: 1.58, modIndex: 4.2, dur: 0.32, vol: 0.14, filterType: 'bandpass', filterFreq: 1250, wet: 0.35 });
+            darkBrass({ freq: 108, freqEnd: 74, dur: 0.3, vol: 0.16, delay: 0.04, filterFreq: 720, drive: 'hard', wet: 0.25 });
+        },
+
+        // 인게임 전술 상점 구매: 묵직한 금속 코인 클링크 + 래치
+        buy() {
+            foleyNoise({ pink: false, dur: 0.018, vol: 0.12, filterType: 'bandpass', freq: 4200, q: 2.5 });
+            metalFM({ freq: 1320, ratio: 1.414, modIndex: 2.4, dur: 0.16, vol: 0.095, filterType: 'highpass', filterFreq: 1800, wet: 0.3 });
+            metalFM({ freq: 1760, ratio: 2.76, modIndex: 1.8, dur: 0.22, vol: 0.075, delay: 0.055, filterType: 'highpass', filterFreq: 2100, wet: 0.38 });
+        },
+
+        // 보상 수령: 헥스텍 볼트 언락 + 청동 쉬머
+        claim() {
+            subPunch({ freq: 118, freqEnd: 42, dur: 0.24, vol: 0.24, drive: 'soft', wet: 0.28 });
+            darkBrass({ freq: 293.66, dur: 0.42, vol: 0.12, filterFreq: 1450, drive: null, wet: 0.45 });
+            metalFM({ freq: 880, ratio: 1.414, modIndex: 2.1, dur: 0.44, vol: 0.09, delay: 0.04, filterType: 'bandpass', filterFreq: 2400, wet: 0.55 });
+        },
+
+        // 레벨업: 시네마틱 메탈릭 스웰 + 서브 펀치
+        levelUp() {
+            subPunch({ freq: 130, freqEnd: 36, dur: 0.3, vol: 0.28, drive: 'soft', wet: 0.35 });
+            darkBrass({ freq: 220, dur: 0.44, vol: 0.13, filterFreq: 1400, drive: 'soft', wet: 0.45 });
+            darkBrass({ freq: 329.63, dur: 0.48, vol: 0.12, delay: 0.06, filterFreq: 1850, drive: null, wet: 0.5 });
+            metalFM({ freq: 1100, ratio: 2.76, modIndex: 2.0, dur: 0.45, vol: 0.075, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.58 });
+        },
+
+        // 티어 승급: 에픽 시네마틱 메탈릭 팡파르 임팩트 + 딥 서브 스웰
+        rankUp() {
+            subPunch({ freq: 142, freqEnd: 28, dur: 0.62, vol: 0.42, drive: 'hard', wet: 0.48 });
+            foleyNoise({ pink: true, dur: 0.32, vol: 0.18, filterType: 'bandpass', freq: 500, freqEnd: 3400, q: 1.4, wet: 0.48 });
+            darkBrass({ freq: 146.83, dur: 0.72, vol: 0.18, filterFreq: 1350, drive: 'soft', wet: 0.55 });
+            darkBrass({ freq: 220.00, dur: 0.72, vol: 0.15, delay: 0.06, filterFreq: 1750, drive: null, wet: 0.58 });
+            darkBrass({ freq: 293.66, dur: 0.76, vol: 0.14, delay: 0.12, filterFreq: 2100, drive: null, wet: 0.62 });
+            metalFM({ freq: 880, ratio: 1.414, modIndex: 2.6, dur: 0.75, vol: 0.1, delay: 0.12, filterType: 'bandpass', filterFreq: 2600, wet: 0.68 });
+        },
+
+        // 게임 오버: 딥 파워다운 서브 드롭 + 다크 메탈릭 징 리버브 테일
+        gameOver() {
+            subPunch({ freq: 122, freqEnd: 23, dur: 0.68, vol: 0.4, drive: 'hard', wet: 0.5 });
+            metalFM({ freq: 196, freqEnd: 138, ratio: 1.414, modIndex: 3.8, dur: 1.15, vol: 0.14, delay: 0.02, filterType: 'lowpass', filterFreq: 1350, wet: 0.72 });
+            darkBrass({ freq: 110, freqEnd: 62, dur: 0.78, vol: 0.15, delay: 0.06, filterFreq: 680, drive: 'soft', wet: 0.55 });
+            foleyNoise({ pink: true, dur: 0.45, vol: 0.14, delay: 0.08, filterType: 'lowpass', freq: 950, freqEnd: 140, wet: 0.48 });
+        }
+    };
+
+    /* =========================================================
+       클래식 테트리스 테마 A (Korobeiniki, yAEEdFyr7OQ 충실 재현)
+       로비 ↔ 인게임 끊김 없는 단일 시퀀서 + 씬별 필터/템포 연동
+    ========================================================= */
+    const BGM = (() => {
+        const NOTE_FREQ = {
+            'E2': 82.41, 'G#2': 103.83, 'A2': 110.00, 'B2': 123.47, 'C3': 130.81, 'D3': 146.83, 'E3': 164.81, 'G#3': 207.65, 'A3': 220.00,
+            'D2': 73.42, 'C2': 65.41,
+            'E4': 329.63, 'F4': 349.23, 'G#4': 415.30, 'A4': 440.00, 'B4': 493.88,
+            'C5': 523.25, 'D5': 587.33, 'E5': 659.25, 'F5': 698.46, 'G5': 783.99, 'G#5': 830.61, 'A5': 880.00
+        };
+
+        // 8분음표 그리드 (마디당 8스텝): 문자열=발음, 0=지속(타이), -1=쉼표
+        const SEC_A_LEAD = [
+            'E5',0, 'B4','C5', 'D5',0, 'C5','B4',
+            'A4',0, 'A4','C5', 'E5',0, 'D5','C5',
+            'B4',0, 0,'C5', 'D5',0, 'E5',0,
+            'C5',0, 'A4',0, 'A4',0, -1,0,
+            -1,'D5', 0,'F5', 'A5',0, 'G5','F5',
+            'E5',0, 0,'C5', 'E5',0, 'D5','C5',
+            'B4',0, 'B4','C5', 'D5',0, 'E5',0,
+            'C5',0, 'A4',0, 'A4',0, -1,0
+        ];
+        const SEC_B_LEAD = [
+            'E5',0,0,0, 'C5',0,0,0,
+            'D5',0,0,0, 'B4',0,0,0,
+            'C5',0,0,0, 'A4',0,0,0,
+            'G#4',0,0,0, 'B4',0,-1,0,
+            'E5',0,0,0, 'C5',0,0,0,
+            'D5',0,0,0, 'B4',0,0,0,
+            'C5',0, 'E5',0, 'A5',0,0,0,
+            'G#5',0,0,0,0,0, -1,0
+        ];
+
+        const SEC_A_HARM = [
+            'B4',0, 'G#4','A4', 'B4',0, 'A4','G#4',
+            'E4',0, 'E4','A4', 'C5',0, 'B4','A4',
+            'G#4',0, 0,'A4', 'B4',0, 'C5',0,
+            'A4',0, 'E4',0, 'E4',0, -1,0,
+            -1,'A4', 0,'D5', 'F5',0, 'E5','D5',
+            'C5',0, 0,'A4', 'C5',0, 'B4','A4',
+            'G#4',0, 'G#4','A4', 'B4',0, 'C5',0,
+            'A4',0, 'E4',0, 'E4',0, -1,0
+        ];
+        const SEC_B_HARM = [
+            'C5',0,0,0, 'A4',0,0,0,
+            'B4',0,0,0, 'G#4',0,0,0,
+            'A4',0,0,0, 'E4',0,0,0,
+            'E4',0,0,0, 'G#4',0,-1,0,
+            'C5',0,0,0, 'A4',0,0,0,
+            'B4',0,0,0, 'G#4',0,0,0,
+            'A4',0, 'C5',0, 'E5',0,0,0,
+            'E5',0,0,0,0,0, -1,0
+        ];
+
+        const SEC_A_BASS = [
+            'E2','E3','E2','E3','E2','E3','E2','E3',
+            'A2','A3','A2','A3','A2','A3','A2','A3',
+            'G#2','G#3','G#2','G#3','E2','E3','G#2','E2',
+            'A2','A3','A2','A3','A2','B2','C3','D3',
+            'D2','D3','D2','D3','D2','D3','D2','D3',
+            'C2','C3','C2','C3','A2','A3','A2','A3',
+            'G#2','G#3','G#2','G#3','E2','E3','G#2','E2',
+            'A2','A3','A2','A3','A2','A3','A2',-1
+        ];
+        const SEC_B_BASS = [
+            'A2','E3','A2','E3','A2','E3','A2','E3',
+            'G#2','E3','G#2','E3','G#2','E3','G#2','E3',
+            'A2','E3','A2','E3','A2','E3','A2','E3',
+            'G#2','E3','G#2','E3','E2','G#2','B2','E3',
+            'A2','E3','A2','E3','A2','E3','A2','E3',
+            'G#2','E3','G#2','E3','G#2','E3','G#2','E3',
+            'A2','E3','A2','E3','A2','E3','C3','A2',
+            'G#2','E3','G#2','E3','E2','G#2','B2','E3'
+        ];
+
+        // 풀 구성: A + A + B (24마디 = 192스텝)
+        const LEAD = [...SEC_A_LEAD, ...SEC_A_LEAD, ...SEC_B_LEAD];
+        const HARM = [...SEC_A_HARM, ...SEC_A_HARM, ...SEC_B_HARM];
+        const BASS = [...SEC_A_BASS, ...SEC_A_BASS, ...SEC_B_BASS];
+        const TOTAL_STEPS = LEAD.length;
+
+        // 엄격한 싱글톤 스케줄러 상태 (중복 재생 및 겹침 원천 차단)
+        const UNIFIED_BGM_GAIN = 0.17;
+        const UNIFIED_BGM_FILTER_FREQ = 9000;
+        let bgmTimer = null;
+        let bgmPlaying = false;
+        let bgmSessionId = 0;
+        let bgmMasterGain = null;
+        let bgmFilter = null;
+        let currentScene = 'lobby';
+        let stepIdx = 0;
+        let nextNoteTime = 0;
+
+        function ensureBus(c) {
+            if (bgmFilter && bgmMasterGain) return;
+            bgmFilter = c.createBiquadFilter();
+            bgmFilter.type = 'lowpass';
+            bgmFilter.frequency.value = UNIFIED_BGM_FILTER_FREQ;
+            bgmFilter.Q.value = 0.7;
+
+            bgmMasterGain = c.createGain();
+            bgmMasterGain.gain.value = UNIFIED_BGM_GAIN;
+
+            bgmFilter.connect(bgmMasterGain);
+            bgmMasterGain.connect(c.destination);
+        }
+
+        function updateSceneTone() {
+            const c = getCtx();
+            if (!c || !bgmFilter || !bgmMasterGain) return;
+            const now = c.currentTime;
+            bgmFilter.frequency.cancelScheduledValues(now);
+            bgmFilter.frequency.setValueAtTime(UNIFIED_BGM_FILTER_FREQ, now);
+            bgmMasterGain.gain.cancelScheduledValues(now);
+            bgmMasterGain.gain.setValueAtTime(UNIFIED_BGM_GAIN, now);
+        }
+
+        function setMode(scene = 'lobby') {
+            currentScene = scene || 'lobby';
+            updateSceneTone();
+        }
+
+        function getStepSec() {
+            // 기본 144 BPM (8분음표 = 0.208초), 스피드 러시에서는 ~166 BPM으로 가속
+            if (currentScene === 'game' && typeof activeMatchMode !== 'undefined' && activeMatchMode === 'speed') {
+                return 0.180;
+            }
+            return 0.208;
+        }
+
+        function getHoldSteps(arr, idx) {
+            let count = 1;
+            for (let k = idx + 1; k < arr.length; k++) {
+                if (arr[k] === 0) count++;
+                else break;
+            }
+            return count;
+        }
+
+        function triggerChipVoice(c, freq, startTime, durSec, type, vol) {
+            if (!bgmFilter) return;
+            const osc = c.createOscillator();
+            const g = c.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            g.gain.setValueAtTime(0.0001, startTime);
+            g.gain.linearRampToValueAtTime(vol, startTime + 0.008);
+            g.gain.setValueAtTime(vol * 0.88, startTime + Math.max(0.015, durSec * 0.75));
+            g.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
+
+            osc.connect(g);
+            g.connect(bgmFilter);
+            osc.start(startTime);
+            osc.stop(startTime + durSec + 0.025);
+        }
+
+        function scheduleStep(c, time) {
+            const stepSec = getStepSec();
+
+            const leadNote = LEAD[stepIdx];
+            if (typeof leadNote === 'string' && NOTE_FREQ[leadNote]) {
+                const dur = getHoldSteps(LEAD, stepIdx) * stepSec * 0.92;
+                triggerChipVoice(c, NOTE_FREQ[leadNote], time, dur, 'square', 0.13);
+            }
+
+            const harmNote = HARM[stepIdx];
+            if (typeof harmNote === 'string' && NOTE_FREQ[harmNote]) {
+                const dur = getHoldSteps(HARM, stepIdx) * stepSec * 0.88;
+                triggerChipVoice(c, NOTE_FREQ[harmNote], time, dur, 'square', 0.068);
+            }
+
+            const bassNote = BASS[stepIdx];
+            if (typeof bassNote === 'string' && NOTE_FREQ[bassNote]) {
+                triggerChipVoice(c, NOTE_FREQ[bassNote], time, stepSec * 0.82, 'triangle', 0.22);
+            }
+
+            stepIdx = (stepIdx + 1) % TOTAL_STEPS;
+        }
+
+        function stop() {
+            if (bgmTimer !== null) {
+                clearInterval(bgmTimer);
+                bgmTimer = null;
+            }
+            bgmPlaying = false;
+            bgmSessionId++;
+
+            if (bgmMasterGain) {
+                const oldGain = bgmMasterGain;
+                const oldFilter = bgmFilter;
+                bgmMasterGain = null;
+                bgmFilter = null;
+                try {
+                    if (ctx) {
+                        const now = ctx.currentTime;
+                        oldGain.gain.cancelScheduledValues(now);
+                        oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
+                        oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+                        setTimeout(() => {
+                            try { oldGain.disconnect(); } catch {}
+                            try { if (oldFilter) oldFilter.disconnect(); } catch {}
+                        }, 60);
+                    } else {
+                        oldGain.disconnect();
+                        if (oldFilter) oldFilter.disconnect();
+                    }
+                } catch {}
+            }
+        }
+
+        function start(scene = 'lobby') {
+            currentScene = scene || currentScene || 'lobby';
+            if (!bgmOn()) {
+                stop();
+                return;
+            }
+            const c = getCtx();
+            if (!c) return;
+
+            // 이미 싱글톤 BGM이 동작 중이면 새 타이머를 만들지 않고 필터/템포만 부드럽게 갱신
+            if (bgmPlaying === true && bgmTimer !== null) {
+                updateSceneTone();
+                return;
+            }
+
+            ensureBus(c);
+            updateSceneTone();
+            bgmPlaying = true;
+            bgmSessionId++;
+            const mySession = bgmSessionId;
+            nextNoteTime = c.currentTime + 0.05;
+
+            const scheduleAhead = 0.14;
+            bgmTimer = setInterval(() => {
+                if (mySession !== bgmSessionId || !bgmPlaying) return;
+                if (!bgmOn()) { stop(); return; }
+                if (!ctx || ctx.state !== 'running' || !bgmFilter) return;
+
+                // 탭 전환·일시정지 복귀 시 밀린 노트가 한꺼번에 겹쳐 터지는 현상 방지
+                if (nextNoteTime < ctx.currentTime - 0.1) {
+                    nextNoteTime = ctx.currentTime + 0.05;
+                }
+
+                while (nextNoteTime < ctx.currentTime + scheduleAhead) {
+                    if (mySession !== bgmSessionId || !bgmPlaying) return;
+                    scheduleStep(ctx, nextNoteTime);
+                    nextNoteTime += getStepSec();
+                }
+            }, 40);
+        }
+
+        function sync() {
+            if (!bgmOn()) { stop(); return; }
+            start(currentScene);
+        }
+
+        return { start, stop, sync, setMode, isPlaying: () => bgmPlaying, getTrack: () => currentScene };
+    })();
+
+    let audioUnlocked = false;
+    function unlockAudio() {
+        if (audioUnlocked) return;
+        audioUnlocked = true;
+        window.removeEventListener('pointerdown', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+        const c = getCtx();
+        if (c && c.state === 'suspended') c.resume();
+        if (bgmOn() && !BGM.isPlaying()) BGM.start(BGM.getTrack() || 'lobby');
+    }
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
+
+    return { SFX, BGM };
+})();
+
+window.SFX = AudioEngine.SFX;
+window.BGM = AudioEngine.BGM;
+const SFX = window.SFX;
+const BGM = window.BGM;
+
+/* =========================================================
+   [SECTION 1] 10단계 티어, 모드, 치장품, 배틀패스 데이터
+========================================================= */
+const TIERS = [
+    { id: 'iron',        name: '아이언',       minLp: 0,     c1: '#645c5a', c2: '#3f3837', gem: '#948a88' },
+    { id: 'bronze',      name: '브론즈',       minLp: 600,   c1: '#b8734d', c2: '#6b3a22', gem: '#e59a6e' },
+    { id: 'silver',      name: '실버',         minLp: 1500,  c1: '#cbd5e1', c2: '#64748b', gem: '#f1f5f9' },
+    { id: 'gold',        name: '골드',         minLp: 3000,  c1: '#f6d365', c2: '#a16207', gem: '#fef08a' },
+    { id: 'platinum',    name: '플래티넘',     minLp: 5000,  c1: '#38bdf8', c2: '#0e7490', gem: '#a5f3fc' },
+    { id: 'emerald',     name: '에메랄드',     minLp: 7500,  c1: '#34d399', c2: '#047857', gem: '#a7f3d0' },
+    { id: 'diamond',     name: '다이아몬드',   minLp: 11000, c1: '#818cf8', c2: '#3730a3', gem: '#c7d2fe' },
+    { id: 'master',      name: '마스터',       minLp: 15500, c1: '#d946ef', c2: '#7e22ce', gem: '#f5d0fe' },
+    { id: 'grandmaster', name: '그랜드마스터', minLp: 21000, c1: '#f43f5e', c2: '#9f1239', gem: '#fda4af' },
+    { id: 'challenger',  name: '챌린저',       minLp: 28000, c1: '#fde047', c2: '#0284c7', gem: '#ffffff' }
+];
+
+function getTierIndexByLp(lp) {
+    let idx = 0;
+    for (let i = 0; i < TIERS.length; i++) {
+        if (lp >= TIERS[i].minLp) idx = i;
+    }
+    return idx;
+}
+
+function createTierWingSvg(tier, size = 24) {
+    return `<svg width="${size}" height="${Math.round(size * 0.78)}" viewBox="0 0 64 50" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 10 L22 20 L32 34 L42 20 L60 10 L52 30 L32 46 L12 30 Z" fill="${tier.c2}" stroke="${tier.c1}" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M12 16 L26 24 L32 38 L38 24 L52 16 L46 28 L32 40 L18 28 Z" fill="${tier.c1}"/>
+        <polygon points="32,14 37,24 32,33 27,24" fill="${tier.gem}"/>
+    </svg>`;
+}
+
+const GAME_MODES = {
+    normal: { id: 'normal', label: '일반', title: '⚔️ 일반 게임', desc: '티어 부담 없이 45초마다 완만하게 가속되며 배틀패스 XP와 일일 미션을 편하게 진행합니다.', boostMs: 45000, quizLines: 3 },
+    ranked: { id: 'ranked', label: '랭크', title: '🏆 랭크 게임', desc: '점수에 따라 LP와 10단계 티어(아이언→챌린저)가 상승하며 TOP 5 순위표에 기록됩니다.', boostMs: 30000, quizLines: 3 },
+    speed:  { id: 'speed',  label: '스피드', title: '⚡ 스피드 러시', desc: '18초마다 빠르게 가속되는 고난도 모드! 종료 시 배틀패스 XP 보너스가 1.5배 지급됩니다.', boostMs: 18000, quizLines: 4 },
+    quiz:   { id: 'quiz',   label: '퀴즈', title: '🔬 퀴즈 챌린지', desc: '2줄마다 과학 퀴즈가 출제되며 정답 시 매치 코인 보상이 대폭 증가합니다.', boostMs: 38000, quizLines: 2 }
+};
+
+const COSMETICS = {
+    skin: [
+        { id: 'classic', name: '클래식 네온', ico: '🧱', cost: 0, mythic: false, bg: 'linear-gradient(135deg,#1e3a8a,#0f172a)', desc: '선명하고 깔끔한 기본 테트로미노 스킨입니다.' },
+        { id: 'neon',    name: '사이버 네온', ico: '💠', cost: 120, mythic: false, bg: 'linear-gradient(135deg,#0891b2,#312e81)', desc: '블록 외곽에 강렬한 네온 글로우가 빛납니다.' },
+        { id: 'pastel',  name: '파스텔 캔디', ico: '🍬', cost: 150, mythic: false, bg: 'linear-gradient(135deg,#ec4899,#6366f1)', desc: '부드러운 파스텔 톤과 둥근 광택 질감입니다.' },
+        { id: 'gold',    name: '황금 메탈릭', ico: '👑', cost: 260, mythic: false, bg: 'linear-gradient(135deg,#d97706,#78350f)', desc: '고급스러운 골드 베벨 테두리가 적용됩니다.' },
+        { id: 'mythic_void', name: '신화 공허 크리스탈', ico: '🔮', cost: 2, mythic: true, bg: 'linear-gradient(135deg,#a21caf,#1e1b4b)', desc: '신화 메달 전용! 보랏빛 에너지가 맥동하는 크리스탈 블록입니다.' }
+    ],
+    boom: [
+        { id: 'classic', name: '황금빛 섬광', ico: '✨', cost: 0, mythic: false, bg: 'linear-gradient(135deg,#b45309,#1e293b)', desc: '기본 황금빛 플래시와 크리스탈 슬래시 사운드입니다.' },
+        { id: 'neon',    name: '네온 폭발',   ico: '💥', cost: 140, mythic: false, bg: 'linear-gradient(135deg,#0284c7,#4f46e5)', desc: '시안·마젠타 전기 스파크 파편과 레이저 사운드!' },
+        { id: 'fire',    name: '화염 폭풍',   ico: '🔥', cost: 180, mythic: false, bg: 'linear-gradient(135deg,#dc2626,#7c2d12)', desc: '타오르는 불꽃 파편과 묵직한 화염 폭발음!' },
+        { id: 'galaxy',  name: '은하수 별빛', ico: '🌠', cost: 240, mythic: false, bg: 'linear-gradient(135deg,#6d28d9,#0f172a)', desc: '별빛이 흩날리는 성운 이펙트와 신비로운 아르페지오!' },
+        { id: 'mythic_dragon', name: '신화 용의 숨결', ico: '🐉', cost: 3, mythic: true, bg: 'linear-gradient(135deg,#be123c,#581c87)', desc: '신화 메달 전용! 황금·홍련 충격파와 드래곤 포효 사운드!' }
+    ],
+    board: [
+        { id: 'space',   name: '딥 스페이스', ico: '🌌', cost: 0, mythic: false, bg: 'linear-gradient(135deg,#0f172a,#020617)', boardBg: '#060812', gridLine: 'rgba(255,255,255,0.06)', desc: '깊은 우주 색감의 기본 결투장입니다.' },
+        { id: 'cyber',   name: '사이버 그리드', ico: '🖥️', cost: 160, mythic: false, bg: 'linear-gradient(135deg,#083344,#0f172a)', boardBg: '#04121c', gridLine: 'rgba(56,242,255,0.14)', desc: '시안빛 네온 격자가 빛나는 미래형 결투장입니다.' },
+        { id: 'forest',  name: '에메랄드 성소', ico: '🌿', cost: 180, mythic: false, bg: 'linear-gradient(135deg,#064e3b,#052e16)', boardBg: '#061711', gridLine: 'rgba(52,211,153,0.14)', desc: '차분한 숲속 유적 분위기의 에메랄드 결투장입니다.' },
+        { id: 'mythic_throne', name: '신화 황금 왕좌', ico: '🏛️', cost: 2, mythic: true, bg: 'linear-gradient(135deg,#78350f,#3b0764)', boardBg: '#140c1c', gridLine: 'rgba(250,204,21,0.16)', desc: '신화 메달 전용! 황금빛 아우라가 감도는 왕좌 결투장입니다.' }
+    ],
+    border: [
+        { id: 'gold',    name: '골드 베벨',   ico: '🟡', cost: 0, mythic: false, bg: 'linear-gradient(135deg,#ca8a04,#422006)', desc: '클래식한 황금빛 프로필 테두리입니다.' },
+        { id: 'cyan',    name: '헥스텍 시안', ico: '🔵', cost: 100, mythic: false, bg: 'linear-gradient(135deg,#06b6d4,#1e3a8a)', desc: '차갑게 빛나는 시안 에너지 테두리입니다.' },
+        { id: 'emerald', name: '에메랄드 링', ico: '🟢', cost: 130, mythic: false, bg: 'linear-gradient(135deg,#10b981,#064e3b)', desc: '생동감 넘치는 에메랄드 광채 테두리입니다.' },
+        { id: 'mythic',  name: '신화 오로라', ico: '🟣', cost: 1, mythic: true, bg: 'linear-gradient(135deg,#d946ef,#f59e0b)', desc: '신화 메달 전용! 보라와 황금이 어우러진 테두리입니다.' }
+    ]
+};
+
+const AVATARS = ['🧩', '🐧', '🦊', '🐉', '🚀', '⚡', '👑', '🔮', '🧪', '🤖'];
+
+const BATTLEPASS_REWARDS = [
+    { level: 2, type: 'xp',    amount: 50,  label: '⚡ 보너스 배틀패스 +50 XP' },
+    { level: 3, type: 'title', value: '블록 입문자', label: '🏷️ 전용 칭호 [블록 입문자]' },
+    { level: 4, type: 'xp',    amount: 80,  label: '⚡ 보너스 배틀패스 +80 XP' },
+    { level: 5, type: 'title', value: '과학 퀴즈 박사', label: '🏷️ 전용 칭호 [과학 퀴즈 박사]' },
+    { level: 6, type: 'xp',    amount: 120, label: '⚡ 보너스 배틀패스 +120 XP' },
+    { level: 8, type: 'title', value: '시즌 마스터', label: '👑 전설 칭호 [시즌 마스터]' }
+];
+
+/* =========================================================
+   [SECTION 2] 클라이언트 상태 저장 & 불러오기 (localStorage)
+========================================================= */
+const STORAGE_KEY = 'tetris_tft_client_v22';
+const DEFAULT_STATE = {
+    nickname: '',
+    tag: '#KR1',
+    avatar: '🧩',
+    activeTitle: '',
+    rankedLp: 0,
+    passXp: 0,
+    claimedPassLevels: [],
+    selectedMode: 'ranked',
+    unlockedSkins: COSMETICS.skin.map(x => x.id),
+    equippedSkin: 'classic',
+    unlockedBooms: COSMETICS.boom.map(x => x.id),
+    equippedBoom: 'classic',
+    unlockedBoards: COSMETICS.board.map(x => x.id),
+    equippedBoard: 'space',
+    unlockedBorders: COSMETICS.border.map(x => x.id),
+    equippedBorder: 'gold',
+    settings: { ghost: true, shake: true, sound: true, bgm: true },
+    totalLines: 0,
+    quizTotal: 0,
+    quizCorrect: 0,
+    rankedScores: [],
+    normalScores: [],
+    purchaseHistory: [],
+    dailyMission: { date: '', linesToday: 0, quizCorrectToday: 0, claimedLines: false, claimedQuiz: false }
+};
+
+function loadClientState() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const merged = {
+            ...DEFAULT_STATE,
+            ...parsed,
+            settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+            dailyMission: { ...DEFAULT_STATE.dailyMission, ...(parsed.dailyMission || {}) }
+        };
+        merged.unlockedSkins = COSMETICS.skin.map(x => x.id);
+        merged.unlockedBooms = COSMETICS.boom.map(x => x.id);
+        merged.unlockedBoards = COSMETICS.board.map(x => x.id);
+        merged.unlockedBorders = COSMETICS.border.map(x => x.id);
+        if (!Array.isArray(merged.rankedScores)) merged.rankedScores = [];
+        if (!Array.isArray(merged.normalScores)) merged.normalScores = [];
+        if (!Array.isArray(merged.purchaseHistory)) merged.purchaseHistory = [];
+        if (!Array.isArray(merged.claimedPassLevels)) merged.claimedPassLevels = [];
+        if (typeof merged.settings.sound !== 'boolean') merged.settings.sound = true;
+        if (typeof merged.settings.bgm !== 'boolean') merged.settings.bgm = true;
+        if (!GAME_MODES[merged.selectedMode]) merged.selectedMode = 'ranked';
+
+        const today = new Date().toISOString().slice(0, 10);
+        if (merged.dailyMission.date !== today) {
+            merged.dailyMission = { date: today, linesToday: 0, quizCorrectToday: 0, claimedLines: false, claimedQuiz: false };
+        }
+        return merged;
+    } catch {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+}
+
+let clientState = loadClientState();
+function saveClientState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clientState)); } catch {}
+}
+
+function getBattlePassLevel() { return Math.floor(clientState.passXp / 100) + 1; }
+
+/* =========================================================
+   [SECTION 3] 로비 코스믹 배경 캔버스 & UI 동기화
+========================================================= */
+let lobbyAnimActive = true;
+let lobbyStars = [];
+let lobbyTetrominos = [];
+let lobbyTime = 0;
+
+const BG_TETRO_SHAPES = [
+    { color: '#4dd9ff', cells: [[0,0],[1,0],[2,0],[3,0]] },
+    { color: '#ffe14d', cells: [[0,0],[1,0],[0,1],[1,1]] },
+    { color: '#c94dff', cells: [[1,0],[0,1],[1,1],[2,1]] },
+    { color: '#4dff88', cells: [[1,0],[2,0],[0,1],[1,1]] },
+    { color: '#ff4d4d', cells: [[0,0],[1,0],[1,1],[2,1]] },
+    { color: '#4d6bff', cells: [[0,0],[0,1],[1,1],[2,1]] },
+    { color: '#ff9d4d', cells: [[2,0],[0,1],[1,1],[2,1]] }
+];
+
+function initLobbyBg() {
+    const c = document.getElementById('lobby-bg-canvas');
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+
+    lobbyStars = Array.from({ length: 95 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: Math.random() * 1.7 + 0.4,
+        a: Math.random() * Math.PI * 2,
+        s: Math.random() * 0.02 + 0.008
+    }));
+
+    lobbyTetrominos = Array.from({ length: 16 }, () => {
+        const shape = BG_TETRO_SHAPES[Math.floor(Math.random() * BG_TETRO_SHAPES.length)];
+        return {
+            x: Math.random() * c.width,
+            y: Math.random() * c.height,
+            size: 11 + Math.random() * 12,
+            vy: 0.22 + Math.random() * 0.45,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.007,
+            alpha: 0.09 + Math.random() * 0.14,
+            shape
+        };
+    });
+}
+
+function drawLobbyBg() {
+    if (!lobbyAnimActive) return;
+    const c = document.getElementById('lobby-bg-canvas');
+    const ctx = c.getContext('2d');
+    if (c.width !== window.innerWidth || c.height !== window.innerHeight) {
+        c.width = window.innerWidth;
+        c.height = window.innerHeight;
+    }
+    const w = c.width, h = c.height;
+    lobbyTime += 0.012;
+
+    // 1. 깊은 코스믹 네이비-인디고 배경
+    const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    bgGrad.addColorStop(0, '#1a2552');
+    bgGrad.addColorStop(0.45, '#0e1530');
+    bgGrad.addColorStop(1, '#060a16');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. 은은한 시안·바이올렛 성운 글로우
+    const neb1 = ctx.createRadialGradient(w * 0.22, h * 0.28, 10, w * 0.22, h * 0.28, w * 0.36);
+    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.16)');
+    neb1.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb1;
+    ctx.fillRect(0, 0, w, h);
+
+    const neb2 = ctx.createRadialGradient(w * 0.78, h * 0.68, 10, w * 0.78, h * 0.68, w * 0.34);
+    neb2.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+    neb2.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb2;
+    ctx.fillRect(0, 0, w, h);
+
+    // 3. 반짝이는 별빛
+    lobbyStars.forEach(st => {
+        st.a += st.s;
+        const alpha = 0.2 + 0.7 * Math.abs(Math.sin(st.a));
+        ctx.fillStyle = `rgba(225, 242, 255, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // 4. 천천히 떠오르는 빛나는 테트로미노 파티클
+    lobbyTetrominos.forEach(item => {
+        item.y -= item.vy;
+        item.rot += item.vrot;
+        if (item.y < -90) {
+            item.y = h + 70;
+            item.x = Math.random() * w;
+        }
+        ctx.save();
+        ctx.translate(item.x, item.y);
+        ctx.rotate(item.rot);
+        ctx.globalAlpha = item.alpha;
+        ctx.fillStyle = item.shape.color;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.shadowColor = item.shape.color;
+        ctx.shadowBlur = 12;
+
+        const sz = item.size;
+        item.shape.cells.forEach(([cx, cy]) => {
+            const px = (cx - 1.5) * sz;
+            const py = (cy - 1) * sz;
+            ctx.fillRect(px, py, sz - 2, sz - 2);
+            ctx.strokeRect(px, py, sz - 2, sz - 2);
+        });
+        ctx.restore();
+    });
+
+    requestAnimationFrame(drawLobbyBg);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+    const el = document.getElementById('toast-msg');
+    el.innerText = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function switchToScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(screenId).classList.add('active');
+
+    if (screenId === 'lobby-screen') {
+        updateLobbyUI();
+        BGM.start('lobby');
+        if (!lobbyAnimActive) { lobbyAnimActive = true; requestAnimationFrame(drawLobbyBg); }
+    } else {
+        lobbyAnimActive = false;
+        if (screenId === 'game-screen') BGM.start('game');
+        else BGM.start('lobby');
+    }
+}
+
+function updateSoundButtons() {
+    const sfxIcon = clientState.settings.sound ? '🔊' : '🔇';
+    const bgmIcon = clientState.settings.bgm ? '🎵' : '🔇';
+    ['lobby-sound-btn', 'mode-sound-btn'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.innerText = sfxIcon;
+    });
+    ['lobby-bgm-btn', 'mode-bgm-btn'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.innerText = bgmIcon;
+    });
+}
+
+function toggleSound() {
+    clientState.settings.sound = !clientState.settings.sound;
+    saveClientState();
+    updateSoundButtons();
+    if (clientState.settings.sound) { SFX.click(); showToast('🔊 효과음(SFX)이 켜졌습니다.'); }
+    else showToast('🔇 효과음(SFX)이 꺼졌습니다.');
+}
+
+function toggleBgm() {
+    clientState.settings.bgm = !clientState.settings.bgm;
+    saveClientState();
+    updateSoundButtons();
+    BGM.sync();
+    if (clientState.settings.bgm) { SFX.click(); showToast('🎵 배경음악(BGM)이 켜졌습니다.'); }
+    else { SFX.click(); showToast('🔇 배경음악(BGM)이 꺼졌습니다.'); }
+}
+
+function updateLobbyUI() {
+    document.getElementById('lobby-nickname').innerText = clientState.nickname || '플레이어';
+    document.getElementById('lobby-tag').innerText = clientState.activeTitle ? `「${clientState.activeTitle}」` : clientState.tag;
+    const ring = document.getElementById('lobby-avatar-ring');
+    ring.innerText = clientState.avatar;
+    ring.className = 'avatar-ring border-' + (clientState.equippedBorder || 'gold');
+
+    const tier = TIERS[getTierIndexByLp(clientState.rankedLp)];
+    document.getElementById('lobby-tier-emblem').innerHTML = createTierWingSvg(tier, 24);
+    document.getElementById('lobby-tier-text').innerText = `${tier.name} · ${clientState.rankedLp} LP`;
+
+    // 배틀패스 8칸 진행도
+    const bpLv = getBattlePassLevel();
+    const xpMod = clientState.passXp % 100;
+    const filledSegs = Math.floor((xpMod / 100) * 8);
+    document.getElementById('lobby-bp-level').innerText = bpLv + '레벨';
+    document.getElementById('lobby-bp-xp').innerText = `${xpMod} / 100 XP`;
+    const segWrap = document.getElementById('lobby-bp-segments');
+    segWrap.innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="bp-seg ${i < filledSegs ? 'filled' : ''}"></div>`).join('');
+
+    const claimableCnt = BATTLEPASS_REWARDS.filter(r => bpLv >= r.level && !clientState.claimedPassLevels.includes(r.level)).length;
+    document.getElementById('lobby-bp-claimable').innerText = claimableCnt > 0 ? `보상 ${claimableCnt}개!` : '';
+
+    // 일일 미션 알림 점
+    const m = clientState.dailyMission;
+    const hasMissionReward = (m.linesToday >= 5 && !m.claimedLines) || (m.quizCorrectToday >= 2 && !m.claimedQuiz);
+    document.getElementById('mission-notif-dot').classList.toggle('show', hasMissionReward);
+
+    updateSoundButtons();
+}
+
+// 최초 접속 닉네임 모달
+let tempWelcomeAvatar = '🧩';
+function openWelcomeModalIfNeeded() {
+    if (clientState.nickname && clientState.nickname.trim().length >= 2) return;
+    tempWelcomeAvatar = clientState.avatar || '🧩';
+    const picker = document.getElementById('welcome-avatar-picker');
+    picker.innerHTML = AVATARS.map(av => `<button type="button" class="avatar-opt ${av === tempWelcomeAvatar ? 'selected' : ''}" onclick="pickWelcomeAvatar('${av}')">${av}</button>`).join('');
+    document.getElementById('welcome-overlay').classList.add('active');
+}
+function pickWelcomeAvatar(av) {
+    SFX.click();
+    tempWelcomeAvatar = av;
+    document.querySelectorAll('#welcome-avatar-picker .avatar-opt').forEach(b => b.classList.toggle('selected', b.innerText === av));
+}
+function confirmWelcomeProfile() {
+    const input = document.getElementById('welcome-nick-input');
+    const name = input.value.trim();
+    if (name.length < 2) { showToast('닉네임을 2자 이상 입력해주세요!'); input.focus(); return; }
+    clientState.nickname = name;
+    clientState.avatar = tempWelcomeAvatar;
+    saveClientState();
+    SFX.claim();
+    document.getElementById('welcome-overlay').classList.remove('active');
+    updateLobbyUI();
+    showToast(`환영합니다, ${name}님!`);
+}
+
+/* =========================================================
+   [SECTION 4] TFT 스타일 게임 모드 선택 오버레이
+========================================================= */
+function openModeSelectScreen() {
+    SFX.playClick();
+    updateModeSelectUI();
+    document.getElementById('mode-select-overlay').classList.add('active');
+}
+
+function closeModeSelectOverlay(silent = false) {
+    const overlay = document.getElementById('mode-select-overlay');
+    if (!overlay || !overlay.classList.contains('active')) return;
+    if (!silent) SFX.back();
+    overlay.classList.remove('active');
+}
+
+function selectGameMode(mode) {
+    if (!GAME_MODES[mode]) return;
+    clientState.selectedMode = mode;
+    saveClientState();
+    SFX.selectMode(mode);
+    updateModeSelectUI();
+}
+
+function updateModeSelectUI() {
+    const mode = clientState.selectedMode || 'ranked';
+    Object.keys(GAME_MODES).forEach(k => {
+        const card = document.getElementById('mode-card-' + k);
+        if (card) card.classList.toggle('selected', k === mode);
+    });
+    const m = GAME_MODES[mode] || GAME_MODES.ranked;
+    const titleEl = document.getElementById('mode-detail-title');
+    const descEl = document.getElementById('mode-detail-desc');
+    if (titleEl) titleEl.innerText = m.title;
+    if (descEl) descEl.innerText = m.desc;
+}
+
+/* =========================================================
+   [SECTION 5] 치장품 장착 헬퍼
+========================================================= */
+function isCosmeticOwned(kind, id) {
+    return true;
+}
+function isCosmeticEquipped(kind, id) {
+    if (kind === 'skin') return clientState.equippedSkin === id;
+    if (kind === 'boom') return clientState.equippedBoom === id;
+    if (kind === 'board') return clientState.equippedBoard === id;
+    if (kind === 'border') return clientState.equippedBorder === id;
+    return false;
+}
+function equipCosmeticItem(kind, id) {
+    if (kind === 'skin') clientState.equippedSkin = id;
+    if (kind === 'boom') clientState.equippedBoom = id;
+    if (kind === 'board') clientState.equippedBoard = id;
+    if (kind === 'border') clientState.equippedBorder = id;
+    saveClientState();
+    SFX.equip();
+    showToast('장착이 완료되었습니다!');
+    if (document.getElementById('loadout-screen').classList.contains('active')) renderLoadoutScreen();
+    updateLobbyUI();
+}
+
+/* =========================================================
+   [SECTION 6] 개인 설정 (6슬롯 로드아웃 & 옵션 모달)
+========================================================= */
+function openLoadoutScreen() {
+    SFX.modalOpen();
+    switchToScreen('loadout-screen');
+    renderLoadoutScreen();
+}
+function renderLoadoutScreen() {
+    const find = (k, id) => COSMETICS[k].find(x => x.id === id) || COSMETICS[k][0];
+    const sk = find('skin', clientState.equippedSkin);
+    const bm = find('boom', clientState.equippedBoom);
+    const bd = find('board', clientState.equippedBoard);
+    const br = find('border', clientState.equippedBorder);
+
+    document.getElementById('slot-skin-ico').innerText = sk.ico;
+    document.getElementById('slot-skin-name').innerText = sk.name;
+    document.getElementById('slot-boom-ico').innerText = bm.ico;
+    document.getElementById('slot-boom-name').innerText = bm.name;
+    document.getElementById('slot-board-ico').innerText = bd.ico;
+    document.getElementById('slot-board-name').innerText = bd.name;
+    document.getElementById('slot-border-ico').innerText = br.ico;
+    document.getElementById('slot-border-name').innerText = br.name;
+    document.getElementById('slot-avatar-ico').innerText = clientState.avatar;
+    document.getElementById('slot-nick-name').innerText = clientState.nickname || '플레이어';
+}
+function randomizeLoadout() {
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    clientState.equippedSkin = pick(clientState.unlockedSkins);
+    clientState.equippedBoard = pick(clientState.unlockedBoards);
+    clientState.equippedBoom = pick(clientState.unlockedBooms);
+    clientState.equippedBorder = pick(clientState.unlockedBorders);
+    saveClientState();
+    SFX.randomize();
+    renderLoadoutScreen();
+    updateLobbyUI();
+    showToast('🎲 보유 중인 치장품을 무작위로 장착했습니다!');
+}
+
+function toggleSetting(key) {
+    clientState.settings[key] = !clientState.settings[key];
+    saveClientState();
+    SFX.click();
+}
+function saveNickFromModal() {
+    const val = document.getElementById('opt-nick-input').value.trim();
+    if (val.length < 2) { showToast('닉네임을 2자 이상 입력하세요.'); return; }
+    clientState.nickname = val;
+    saveClientState();
+    SFX.equip();
+    updateLobbyUI();
+    renderLoadoutScreen();
+    showToast('닉네임이 변경되었습니다!');
+}
+function setAvatarFromModal(av) {
+    clientState.avatar = av;
+    saveClientState();
+    SFX.equip();
+    updateLobbyUI();
+    renderLoadoutScreen();
+    openLoadoutSlotModal('options');
+}
+
+function openLoadoutSlotModal(slotType) {
+    SFX.modalOpen();
+    const titleEl = document.getElementById('client-modal-title');
+    const bodyEl = document.getElementById('client-modal-body');
+
+    if (slotType === 'options') {
+        titleEl.innerText = '⚙ 프로필 및 설정';
+        bodyEl.innerHTML = `
+            <div class="setting-group">
+                <label class="setting-label">닉네임 변경</label>
+                <div style="display:flex; gap:8px;">
+                    <input id="opt-nick-input" class="text-input" maxlength="12" value="${clientState.nickname || ''}">
+                    <button class="shop-buy-btn" onclick="saveNickFromModal()">저장</button>
+                </div>
+            </div>
+            <div class="setting-group">
+                <label class="setting-label">프로필 아이콘</label>
+                <div class="avatar-picker">
+                    ${AVATARS.map(av => `<button class="avatar-opt ${av === clientState.avatar ? 'selected' : ''}" onclick="setAvatarFromModal('${av}')">${av}</button>`).join('')}
+                </div>
+            </div>
+            <div class="setting-group">
+                <label class="setting-label">인게임 그래픽 &amp; 사운드 설정</label>
+                <div class="toggle-row">
+                    <span>🎵 배경음악 (BGM)</span>
+                    <button class="toggle-btn ${clientState.settings.bgm ? 'on' : 'off'}" onclick="toggleBgm(); openLoadoutSlotModal('options');">${clientState.settings.bgm ? 'ON' : 'OFF'}</button>
+                </div>
+                <div class="toggle-row">
+                    <span>🔊 게임 효과음 (SFX)</span>
+                    <button class="toggle-btn ${clientState.settings.sound ? 'on' : 'off'}" onclick="toggleSound(); openLoadoutSlotModal('options');">${clientState.settings.sound ? 'ON' : 'OFF'}</button>
+                </div>
+                <div class="toggle-row">
+                    <span>고스트 블록 (착지 예정 위치 표시)</span>
+                    <button class="toggle-btn ${clientState.settings.ghost ? 'on' : 'off'}" onclick="toggleSetting('ghost'); openLoadoutSlotModal('options');">${clientState.settings.ghost ? 'ON' : 'OFF'}</button>
+                </div>
+                <div class="toggle-row">
+                    <span>줄 제거 화면 흔들림 효과</span>
+                    <button class="toggle-btn ${clientState.settings.shake ? 'on' : 'off'}" onclick="toggleSetting('shake'); openLoadoutSlotModal('options');">${clientState.settings.shake ? 'ON' : 'OFF'}</button>
+                </div>
+            </div>
+        `;
+    } else {
+        const titles = { skin: '🧱 블록 스킨 선택', boom: '💥 펑펑 효과 선택', board: '🌌 결투장 선택', border: '🟡 프로필 테두리 선택' };
+        titleEl.innerText = titles[slotType] || '치장품 선택';
+        bodyEl.innerHTML = COSMETICS[slotType].map(item => {
+            const eq = isCosmeticEquipped(slotType, item.id);
+            const btn = eq
+                ? `<button class="shop-buy-btn" disabled>장착 중</button>`
+                : `<button class="shop-buy-btn" onclick="equipCosmeticItem('${slotType}','${item.id}'); openLoadoutSlotModal('${slotType}');">장착</button>`;
+            return `<div class="c-row"><div class="c-row-info"><b>${item.ico} ${item.name}</b><span>${item.desc}</span></div>${btn}</div>`;
+        }).join('');
+    }
+    document.getElementById('client-modal-backdrop').classList.add('active');
+}
+
+/* =========================================================
+   [SECTION 7] 클라이언트 공용 모달 (배틀패스 / 순위표 / 미션 / 패치노트)
+========================================================= */
+let currentModalType = null;
+function openClientModal(type) {
+    SFX.modalOpen();
+    currentModalType = type;
+    renderClientModal();
+    document.getElementById('client-modal-backdrop').classList.add('active');
+}
+function closeClientModal() {
+    if (document.getElementById('client-modal-backdrop').classList.contains('active')) SFX.modalClose();
+    document.getElementById('client-modal-backdrop').classList.remove('active');
+    currentModalType = null;
+}
+function renderClientModal() {
+    const titleEl = document.getElementById('client-modal-title');
+    const bodyEl = document.getElementById('client-modal-body');
+
+    if (currentModalType === 'battlepass') {
+        const lv = getBattlePassLevel();
+        titleEl.innerText = `⚡ 시즌 배틀패스 (현재 ${lv}레벨)`;
+        bodyEl.innerHTML = `<p style="font-size:12px; color:#94a3b8; margin-top:0;">줄 제거 및 과학 퀴즈 정답으로 XP를 모아 보상을 수령하세요!</p>` +
+            BATTLEPASS_REWARDS.map(r => {
+                const claimed = clientState.claimedPassLevels.includes(r.level);
+                const ready = lv >= r.level && !claimed;
+                return `<div class="c-row">
+                    <div class="c-row-info"><b>Lv.${r.level} 보상</b><span>${r.label}</span></div>
+                    <button class="shop-buy-btn" ${ready ? '' : 'disabled'} onclick="claimBattlePass(${r.level})">${claimed ? '수령 완료' : ready ? '받기' : '잠김'}</button>
+                </div>`;
+            }).join('');
+    } else if (currentModalType === 'ranking') {
+        const curIdx = getTierIndexByLp(clientState.rankedLp);
+        const curTier = TIERS[curIdx];
+        const acc = clientState.quizTotal > 0 ? Math.round((clientState.quizCorrect / clientState.quizTotal) * 100) : 0;
+        titleEl.innerText = '♔ 랭크 티어 & 순위표';
+        bodyEl.innerHTML = `
+            <div class="c-row">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    ${createTierWingSvg(curTier, 38)}
+                    <div class="c-row-info"><b>${clientState.nickname || '플레이어'} · ${curTier.name}</b><span>누적 ${clientState.rankedLp} LP · 과학 퀴즈 정답률 ${acc}% (${clientState.quizCorrect}/${clientState.quizTotal})</span></div>
+                </div>
+            </div>
+            <label class="setting-label" style="margin-top:10px;">🏆 랭크 TOP 5 기록</label>
+            ${clientState.rankedScores.length === 0
+                ? '<div class="c-row"><div class="c-row-info"><span>아직 랭크 게임 기록이 없습니다.</span></div></div>'
+                : clientState.rankedScores.map((s, i) => `<div class="c-row"><div class="c-row-info"><b>#${i + 1} ${s.score}점</b><span>${s.lines}줄 제거 · ${s.date}</span></div></div>`).join('')
+            }
+            <label class="setting-label" style="margin-top:12px;">10단계 티어표 (랭크 LP 누적 승급)</label>
+            <div class="tier-ladder">
+                ${TIERS.map((t, i) => `<div class="tier-ladder-item ${i === curIdx ? 'current' : ''}">${createTierWingSvg(t, 22)}<div><b>${t.name}</b><div style="font-size:10px;color:#94a3b8;">${t.minLp} LP+</div></div></div>`).join('')}
+            </div>
+        `;
+    } else if (currentModalType === 'mission') {
+        const m = clientState.dailyMission;
+        titleEl.innerText = '🎯 일일 퀴즈 미션';
+        bodyEl.innerHTML = `
+            <div class="c-row">
+                <div class="c-row-info"><b>오늘 5줄 제거하기 (${Math.min(5, m.linesToday)}/5)</b><span>보상: ⚡ +100 배틀패스 XP</span></div>
+                <button class="shop-buy-btn" ${(m.linesToday >= 5 && !m.claimedLines) ? '' : 'disabled'} onclick="claimMission('lines')">${m.claimedLines ? '완료' : '받기'}</button>
+            </div>
+            <div class="c-row">
+                <div class="c-row-info"><b>오늘 과학 퀴즈 2회 정답 (${Math.min(2, m.quizCorrectToday)}/2)</b><span>보상: ⚡ +150 배틀패스 XP</span></div>
+                <button class="shop-buy-btn" ${(m.quizCorrectToday >= 2 && !m.claimedQuiz) ? '' : 'disabled'} onclick="claimMission('quiz')">${m.claimedQuiz ? '완료' : '받기'}</button>
+            </div>
+        `;
+    } else if (currentModalType === 'patchnotes') {
+        titleEl.innerText = '📜 패치 노트 2.5';
+        bodyEl.innerHTML = `
+            <div class="c-row"><div class="c-row-info">
+                <b>🚀 v2.5 · 로비 불필요 재화 정리 &amp; 칭호/XP 보상 개편</b>
+                <span>• 로비 상단바의 미사용 재화 표시를 완전히 제거해 깔끔하게 정리했습니다.<br>• 배틀패스와 일일 퀴즈 미션 보상을 <b>배틀패스 XP 및 전용 칭호</b>로 개편했습니다.<br>• 인게임 매치 코인(🪙)과 전술 상점(🏪)은 기존과 동일하게 매 판 활용할 수 있습니다.</span>
+            </div></div>
+        `;
+    }
+}
+
+function claimBattlePass(lv) {
+    const r = BATTLEPASS_REWARDS.find(x => x.level === lv);
+    if (!r || getBattlePassLevel() < lv || clientState.claimedPassLevels.includes(lv)) return;
+    clientState.claimedPassLevels.push(lv);
+    SFX.claim();
+    if (r.type === 'xp') {
+        clientState.passXp += r.amount;
+        showToast(`⚡ +${r.amount} 배틀패스 XP 수령!`);
+    } else if (r.type === 'title') {
+        clientState.activeTitle = r.value;
+        showToast(`🏷️ 칭호 [${r.value}] 획득 및 장착!`);
+    }
+    saveClientState();
+    updateLobbyUI();
+    renderClientModal();
+}
+function claimMission(type) {
+    const m = clientState.dailyMission;
+    if (type === 'lines' && m.linesToday >= 5 && !m.claimedLines) {
+        m.claimedLines = true; clientState.passXp += 100; SFX.claim(); showToast('🎉 +100 배틀패스 XP 수령!');
+    } else if (type === 'quiz' && m.quizCorrectToday >= 2 && !m.claimedQuiz) {
+        m.claimedQuiz = true; clientState.passXp += 150; SFX.claim(); showToast('🎉 +150 배틀패스 XP 수령!');
+    }
+    saveClientState();
+    updateLobbyUI();
+    renderClientModal();
+}
+function claimMission(type) {
+    const m = clientState.dailyMission;
+    if (type === 'lines' && m.linesToday >= 5 && !m.claimedLines) { m.claimedLines = true; clientState.lobbyCoins += 50; SFX.claim(); showToast('🎉 +50💎 수령!'); }
+    else if (type === 'quiz' && m.quizCorrectToday >= 2 && !m.claimedQuiz) { m.claimedQuiz = true; clientState.lobbyCoins += 70; SFX.claim(); showToast('🎉 +70💎 수령!'); }
+    saveClientState();
+    updateLobbyUI();
+    renderClientModal();
+}
+
+/* =========================================================
+   [SECTION 8] 인게임 테트리스 로직 (부드러운 낙하 + 펑펑 효과 + 과학 퀴즈)
+========================================================= */
+const COLS = 10, ROWS = 20;
+const boardCanvas = document.getElementById('board');
+const bctx = boardCanvas.getContext('2d');
+const holdCanvas = document.getElementById('hold-canvas');
+const hctx = holdCanvas.getContext('2d');
+const nextCanvas = document.getElementById('next-canvas');
+const nctx = nextCanvas.getContext('2d');
+let cellSize = 24;
+
+function resizeCanvases() {
+    const wrap = document.getElementById('board-wrap');
+    if (!wrap || wrap.clientWidth === 0) return;
+    boardCanvas.width = wrap.clientWidth;
+    boardCanvas.height = wrap.clientHeight;
+    cellSize = boardCanvas.width / COLS;
+    holdCanvas.width = holdCanvas.clientWidth; holdCanvas.height = holdCanvas.clientHeight;
+    nextCanvas.width = nextCanvas.clientWidth; nextCanvas.height = nextCanvas.clientHeight;
+    if (current) { draw(); drawHold(); drawNext(); }
+}
+window.addEventListener('resize', resizeCanvases);
+
+const SHAPES = {
+    I: { color: '#4dd9ff', cells: [[0,1],[1,1],[2,1],[3,1]] },
+    O: { color: '#ffe14d', cells: [[1,0],[2,0],[1,1],[2,1]] },
+    T: { color: '#c94dff', cells: [[1,0],[0,1],[1,1],[2,1]] },
+    S: { color: '#4dff88', cells: [[1,0],[2,0],[0,1],[1,1]] },
+    Z: { color: '#ff4d4d', cells: [[0,0],[1,0],[1,1],[2,1]] },
+    J: { color: '#4d6bff', cells: [[0,0],[0,1],[1,1],[2,1]] },
+    L: { color: '#ff9d4d', cells: [[2,0],[0,1],[1,1],[2,1]] }
+};
+const SHAPE_KEYS = Object.keys(SHAPES);
+
+function newBag() {
+    let bag = [...SHAPE_KEYS];
+    if (Math.random() < 0.5) bag = bag.filter(k => k !== 'I');
+    for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    return bag;
+}
+
+const QUIZ_BANK = [
+    { q: "태양의 높이를 태양이 지표면과 이루는 각으로 나타낸 것은?", opts: ["태양고도", "태양열", "남중고도", "계절의 변화"], answer: 0 },
+    { q: "태양 고도가 높아지면 그림자 길이는 어떻게 될까요?", opts: ["길어진다.", "짧아진다.", "변화없다.", "계절마다 다르다."], answer: 1 },
+    { q: "태양의 남중고도에 관한 설명으로 가장 옳은 것은?", opts: ["태양의 남중고도가 높아지면 낮의 길이는 짧아진다.", "태양의 남중고도는 겨울에 가장 높다.", "태양의 남중고도가 낮아지면 낮의 길이가 짧아진다.", "여름에서 가을로 갈 때 태양남중고도가 높아진다."], answer: 2 },
+    { q: "계절의 변화가 생기는 까닭으로 가장 알맞은 것은?", opts: ["지구가 자전하기 때문", "지구의 자전축이 기울어진 채 공전하기 때문", "태양이 지구를 공전하기 때문", "달이 지구를 공전하기 때문"], answer: 1 },
+    { q: "사계절 중 태양의 남중 고도가 가장 높은 계절은?", opts: ["봄", "여름", "가을", "겨울"], answer: 1 },
+    { q: "서로 다른 물질이 섞였을 때 물질의 성질이 변하는 것은?", opts: ["계란+소금", "우유+코코아가루", "식초+우유", "꿀+물"], answer: 2 },
+    { q: "물질이 탈 때 나타나는 공통적인 현상은?", opts: ["산소 발생", "전기 발생", "물과 이산화탄소 흡수", "빛과 열 발생"], answer: 3 },
+    { q: "물질이 타기 위해 필요한 요소가 아닌 것은?", opts: ["물", "산소", "탈물질", "발화점 이상의 온도"], answer: 0 },
+    { q: "물질이 산소와 만나 빛과 열을 내는 것을 무엇이라고 하나요?", opts: ["염기", "소화", "연소", "산화"], answer: 2 },
+    { q: "양초가 연소된 후 생성되는 물질은?", opts: ["빛과 산소", "이산화탄소와 산소", "산소와 물", "물과 이산화탄소"], answer: 3 },
+    { q: "연소 생성물 중 생태계에 피해를 주는 물질은?", opts: ["산소", "이산화탄소", "물", "빛"], answer: 1 },
+    { q: "연소 생성물로 인한 생태계 피해 사례가 아닌 것은?", opts: ["조개껍질이 얇아짐", "북극곰이 살곳을 잃음", "자전거를 많이 탐", "산호초가 하얗게 변함"], answer: 2 },
+    { q: "물질이 탈 때 발생하는 '열'을 이용하는 사례가 아닌 것은?", opts: ["벽난로를 피워 난방", "아궁이 불로 온돌", "가스레인지 불로 요리", "생일케이크의 생일 촛불"], answer: 3 },
+    { q: "다음 중 발화점이 가장 높은 물질은?", opts: ["성냥 머리", "성냥 나무 부분", "흰 종이", "쇠젓가락"], answer: 3 },
+    { q: "나무막대기를 빠르게 비비는 행동은 연소의 조건 중 무엇을 위한 것일까요?", opts: ["발화점 이상의 온도", "탈 물질", "이산화탄소", "산소"], answer: 0 }
+];
+
+const INGAME_SHOP_ITEMS = [
+    { id: 'clearLine', name: '✨ 한 줄 없애기', cost: 50, desc: '가장 꽉 찬 줄 하나를 즉시 제거합니다.' },
+    { id: 'summonI',   name: '📏 막대기 블록 소환', cost: 50, desc: '다음 블록이 막대기(I) 블록으로 확정됩니다.' },
+    { id: 'slowDown',  name: '🐢 속도 늦추기', cost: 50, desc: '15초 동안 낙하 속도가 느려집니다.' }
+];
+
+let activeMatchMode = 'ranked';
+let grid, current, bag, holdPiece, canHold, score, level, lines, gameOver, running;
+let dropInterval, dropTimer, lastTime, elapsedPlayMs, slowEndMs;
+let matchCoins = 0, matchXpEarned = 0, matchQuizTotal = 0, matchQuizCorrect = 0;
+let matchInventory = { clearLine: 0, summonI: 0, slowDown: 0 };
+let linesSinceQuiz = 0, currentQuiz = null, shuffledQuizBank = [], currentQuizIndex = 0;
+let quizTimerMs = 0, nextQuizTimeMs = 25000;
+let particles = [], lineFlashes = [], floatingTexts = [], dropTrails = [], shakeTime = 0, shakeMag = 0;
+
+function resetQuizTimer() {
+    quizTimerMs = 0;
+    nextQuizTimeMs = Math.floor(Math.random() * 20000) + 20000;
+}
+
+function createPiece(key) {
+    const shape = SHAPES[key];
+    return {
+        key, color: shape.color,
+        cells: shape.cells.map(c => [...c]),
+        x: 3, y: -1, visualX: 3, visualY: -1
+    };
+}
+
+function launchGameFromLobby() {
+    SFX.start();
+    closeModeSelectOverlay(true);
+    activeMatchMode = clientState.selectedMode || 'ranked';
+    switchToScreen('game-screen');
+    BGM.start('game');
+    document.getElementById('gameover-overlay').classList.remove('active');
+    document.getElementById('pause-overlay').classList.remove('active');
+    resizeCanvases();
+    resetGame();
+    running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+}
+
+function restartCurrentMatch() {
+    SFX.start();
+    BGM.start('game');
+    document.getElementById('gameover-overlay').classList.remove('active');
+    document.getElementById('pause-overlay').classList.remove('active');
+    resetGame();
+    running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+}
+
+function returnToLobby() {
+    running = false;
+    SFX.back();
+    document.getElementById('gameover-overlay').classList.remove('active');
+    document.getElementById('pause-overlay').classList.remove('active');
+    document.getElementById('quiz-overlay').classList.remove('active');
+    document.getElementById('shop-overlay').classList.remove('active');
+    switchToScreen('lobby-screen');
+}
+
+function openPauseModal() {
+    if (gameOver) { returnToLobby(); return; }
+    running = false;
+    SFX.pause();
+    document.getElementById('pause-desc').innerText = activeMatchMode === 'ranked'
+        ? '랭크 게임을 계속 진행하시겠습니까?'
+        : '게임을 계속 진행하시겠습니까?';
+    document.getElementById('pause-overlay').classList.add('active');
+}
+
+function resumeFromPause() {
+    SFX.resume();
+    document.getElementById('pause-overlay').classList.remove('active');
+    if (!gameOver) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+}
+
+function resetGame() {
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    bag = newBag();
+    current = createPiece(bag.shift());
+    holdPiece = null; canHold = true;
+    score = 0; level = 1; lines = 0; gameOver = false;
+    matchCoins = 0; matchXpEarned = 0; matchQuizTotal = 0; matchQuizCorrect = 0;
+    matchInventory = { clearLine: 0, summonI: 0, slowDown: 0 };
+    linesSinceQuiz = 0; elapsedPlayMs = 0; slowEndMs = -1;
+    dropInterval = activeMatchMode === 'speed' ? 620 : 800;
+    dropTimer = 0; lastTime = performance.now();
+    particles = []; lineFlashes = []; floatingTexts = []; dropTrails = []; shakeTime = 0; shakeMag = 0;
+
+    resetQuizTimer();
+    shuffledQuizBank = [...QUIZ_BANK].sort(() => Math.random() - 0.5);
+    currentQuizIndex = 0;
+    if (bag.length < 4) bag.push(...newBag());
+    updateHud(); updateInventoryUI(); drawHold(); drawNext(); draw();
+}
+
+function updateHud() {
+    const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.ranked;
+    document.getElementById('mode-txt').innerText = mObj.label;
+    document.getElementById('score-txt').innerText = score;
+    document.getElementById('level-txt').innerText = level;
+    document.getElementById('lines-txt').innerText = lines;
+    document.getElementById('coin-txt').innerText = matchCoins;
+    document.getElementById('quiz-progress-txt').innerText = Math.max(0, mObj.quizLines - linesSinceQuiz) + '줄';
+}
+
+function collides(piece, offX, offY, cells) {
+    const useCells = cells || piece.cells;
+    for (const [cx, cy] of useCells) {
+        const gx = piece.x + cx + offX, gy = piece.y + cy + offY;
+        if (gx < 0 || gx >= COLS || gy >= ROWS) return true;
+        if (gy >= 0 && grid[gy][gx]) return true;
+    }
+    return false;
+}
+
+function moveLeft()  { if (!running) return; if (!collides(current, -1, 0)) { current.x--; SFX.move(); draw(); } }
+function moveRight() { if (!running) return; if (!collides(current, 1, 0))  { current.x++; SFX.move(); draw(); } }
+
+function softDrop() {
+    if (!running) return;
+    if (!collides(current, 0, 1)) { current.y++; dropTimer = 0; score += 1; SFX.softDrop(); updateHud(); }
+    else lockPiece(false);
+    draw();
+}
+
+function hardDrop() {
+    if (!running) return;
+    let dist = 0;
+    while (!collides(current, 0, dist + 1)) dist++;
+    const startY = current.visualY, endY = current.y + dist;
+    if (dist > 0) dropTrails.push({ cells: current.cells.map(c => [...c]), x: current.x, startY, endY, color: current.color, alpha: 0.45 });
+    current.y = endY; current.visualY = endY; current.visualX = current.x;
+    dropTimer = 0; score += dist * 2;
+    SFX.hardDrop();
+    updateHud(); lockPiece(true); draw();
+}
+
+function rotatePiece() {
+    if (!running || current.key === 'O') return;
+    const pivot = current.cells[current.key === 'I' ? 1 : 2] || current.cells[1];
+    const rotated = current.cells.map(([cx, cy]) => [pivot[0] - (cy - pivot[1]), pivot[1] + (cx - pivot[0])]);
+    for (const k of [0, -1, 1, -2, 2]) {
+        if (!collides(current, k, 0, rotated)) {
+            current.cells = rotated; current.x += k;
+            SFX.rotate(); draw(); return;
+        }
+    }
+}
+
+function doHold() {
+    if (!running || !canHold) return;
+    SFX.hold();
+    if (holdPiece === null) { holdPiece = current.key; spawnNext(); }
+    else { const tmp = holdPiece; holdPiece = current.key; current = createPiece(tmp); }
+    canHold = false;
+    drawHold(); draw();
+}
+
+function spawnNext() {
+    if (bag.length < 4) bag.push(...newBag());
+    current = createPiece(bag.shift());
+    canHold = true;
+    if (collides(current, 0, 0)) triggerGameOver();
+    drawNext();
+}
+
+function lockPiece(fromHardDrop = false) {
+    if (!fromHardDrop) SFX.lock();
+    for (const [cx, cy] of current.cells) {
+        const gx = current.x + cx, gy = current.y + cy;
+        if (gy < 0) { triggerGameOver(); return; }
+        grid[gy][gx] = current.color;
+    }
+    clearLines();
+    spawnNext();
+}
+
+function spawnLineClearEffect(rowY, rowColors) {
+    const boom = clientState.equippedBoom || 'classic';
+    const flashColor = { classic: '#ffe49c', neon: '#38f2ff', fire: '#ff6b35', galaxy: '#c084fc', mythic_dragon: '#fb7185' }[boom] || '#ffe49c';
+    lineFlashes.push({ y: rowY, life: 1, color: flashColor });
+
+    for (let x = 0; x < COLS; x++) {
+        const baseColor = rowColors[x] || flashColor;
+        const count = boom === 'mythic_dragon' ? 6 : 4;
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: (x + 0.5) * cellSize, y: (rowY + 0.5) * cellSize,
+                vx: (Math.random() - 0.5) * 6.5, vy: (Math.random() - 0.85) * 5.8,
+                size: Math.max(3, cellSize * (0.16 + Math.random() * 0.16)),
+                color: i % 2 === 0 ? baseColor : flashColor,
+                life: 1, decay: 0.025 + Math.random() * 0.02
+            });
+        }
+    }
+}
+
+function clearLines() {
+    const clearedRows = [];
+    for (let y = ROWS - 1; y >= 0; y--) {
+        if (grid[y].every(c => c !== null)) {
+            clearedRows.push({ y, colors: [...grid[y]] });
+            grid.splice(y, 1);
+            grid.unshift(Array(COLS).fill(null));
+            y++;
+        }
+    }
+    const cleared = clearedRows.length;
+    if (cleared > 0) {
+        const points = [0, 100, 300, 500, 800][cleared] * level;
+        score += points; lines += cleared;
+        const coinGain = cleared * 10;
+        matchCoins += coinGain;
+        const xpGain = cleared * 12;
+        matchXpEarned += xpGain;
+        clientState.totalLines += cleared;
+        clientState.passXp += xpGain;
+        clientState.dailyMission.linesToday += cleared;
+        saveClientState();
+
+        const midY = clearedRows[Math.floor(clearedRows.length / 2)].y;
+        clearedRows.forEach(row => spawnLineClearEffect(row.y, row.colors));
+        SFX.boom(clientState.equippedBoom || 'classic', cleared);
+
+        const labels = ['', 'SINGLE!', 'DOUBLE!', 'TRIPLE!', 'TETRIS!!'];
+        floatingTexts.push({ x: boardCanvas.width / 2, y: (midY + 0.5) * cellSize, text: `${labels[cleared]} +${points}`, life: 1 });
+        if (clientState.settings.shake) { shakeTime = 160 + cleared * 40; shakeMag = 2 + cleared * 1.5; }
+
+        const newLevel = Math.floor(lines / 10) + 1;
+        if (newLevel !== level) {
+            level = newLevel;
+            dropInterval = Math.max(120, (activeMatchMode === 'speed' ? 620 : 800) - (level - 1) * 65);
+            SFX.levelUp();
+        }
+        linesSinceQuiz += cleared;
+        updateHud();
+        const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.ranked;
+        if (linesSinceQuiz >= mObj.quizLines) { draw(); triggerQuiz(); }
+    }
+}
+
+function triggerQuiz() {
+    running = false;
+    SFX.quizOpen();
+    if (currentQuizIndex >= shuffledQuizBank.length) {
+        shuffledQuizBank.sort(() => Math.random() - 0.5);
+        currentQuizIndex = 0;
+    }
+    currentQuiz = shuffledQuizBank[currentQuizIndex++];
+    document.getElementById('quiz-question').innerText = currentQuiz.q;
+    document.getElementById('quiz-feedback').innerText = '';
+    document.getElementById('quiz-continue-btn').style.display = 'none';
+    const optDiv = document.getElementById('quiz-options');
+    optDiv.innerHTML = '';
+    currentQuiz.opts.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt'; b.innerText = opt;
+        b.onclick = () => answerQuiz(i);
+        optDiv.appendChild(b);
+    });
+    document.getElementById('quiz-overlay').classList.add('active');
+}
+
+function answerQuiz(i) {
+    const correct = i === currentQuiz.answer;
+    clientState.quizTotal++;
+    matchQuizTotal++;
+    document.querySelectorAll('.quiz-opt').forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === currentQuiz.answer) b.classList.add('correct');
+        else if (idx === i && !correct) b.classList.add('wrong');
+    });
+    const fb = document.getElementById('quiz-feedback');
+    if (correct) {
+        const reward = activeMatchMode === 'quiz' ? 50 : 30;
+        matchCoins += reward;
+        matchXpEarned += 20;
+        matchQuizCorrect++;
+        clientState.quizCorrect++;
+        clientState.passXp += 20;
+        clientState.dailyMission.quizCorrectToday++;
+        SFX.correct();
+        fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 매치 코인 획득!</span>`;
+    } else {
+        addGarbageRow();
+        SFX.wrong();
+        fb.innerHTML = `<span style="color:#ff4d4d;">❌ 오답! 방해 줄이 추가됩니다.</span>`;
+    }
+    saveClientState();
+    updateHud();
+    document.getElementById('quiz-continue-btn').style.display = 'inline-block';
+}
+
+function afterQuiz() {
+    SFX.click();
+    document.getElementById('quiz-overlay').classList.remove('active');
+    linesSinceQuiz = 0;
+    resetQuizTimer();
+    updateHud();
+    if (!gameOver) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+    draw();
+}
+
+function removeBestRow() {
+    let bestIdx = -1, bestCount = -1;
+    for (let y = 0; y < ROWS; y++) {
+        const count = grid[y].filter(c => c !== null).length;
+        if (count > 0 && count < COLS && count > bestCount) { bestCount = count; bestIdx = y; }
+    }
+    if (bestIdx === -1) return;
+    spawnLineClearEffect(bestIdx, [...grid[bestIdx]]);
+    floatingTexts.push({ x: boardCanvas.width / 2, y: (bestIdx + 0.5) * cellSize, text: '✨ 줄 삭제!', life: 1 });
+    grid.splice(bestIdx, 1);
+    grid.unshift(Array(COLS).fill(null));
+}
+
+function addGarbageRow() {
+    grid.shift();
+    const gapCol = Math.floor(Math.random() * COLS);
+    const newRow = Array(COLS).fill('#555569');
+    newRow[gapCol] = null;
+    grid.push(newRow);
+    if (collides(current, 0, 0)) triggerGameOver();
+}
+
+function openInGameShop() {
+    if (gameOver || !current) return;
+    running = false;
+    SFX.modalOpen();
+    renderInGameShop();
+    document.getElementById('shop-overlay').classList.add('active');
+}
+function closeInGameShop() {
+    SFX.modalClose();
+    document.getElementById('shop-overlay').classList.remove('active');
+    if (!gameOver) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+    draw();
+}
+function renderInGameShop() {
+    document.getElementById('shop-coin-txt').innerText = matchCoins;
+    const list = document.getElementById('shop-list');
+    list.innerHTML = '';
+    INGAME_SHOP_ITEMS.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'c-row';
+        row.innerHTML = `<div class="c-row-info"><b>${item.name} (${item.cost}🪙)</b><span>${item.desc}</span></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'shop-buy-btn'; btn.innerText = '구매';
+        btn.disabled = matchCoins < item.cost;
+        btn.onclick = () => {
+            if (matchCoins < item.cost) return;
+            matchCoins -= item.cost;
+            matchInventory[item.id]++;
+            SFX.buy();
+            updateHud(); updateInventoryUI(); renderInGameShop();
+        };
+        row.appendChild(btn);
+        list.appendChild(row);
+    });
+}
+function updateInventoryUI() {
+    INGAME_SHOP_ITEMS.forEach(item => {
+        const count = matchInventory[item.id] || 0;
+        document.getElementById('item-count-' + item.id).innerText = count;
+        document.getElementById('item-box-' + item.id).classList.toggle('empty', count === 0);
+    });
+}
+function useItem(id) {
+    if (!running || gameOver || !matchInventory[id] || matchInventory[id] <= 0) return;
+    matchInventory[id]--;
+    if (id === 'clearLine') { SFX.itemClear(); removeBestRow(); }
+    else if (id === 'summonI') { SFX.itemSummon(); bag.unshift('I'); drawNext(); }
+    else if (id === 'slowDown') { SFX.itemSlow(); slowEndMs = elapsedPlayMs + 15000; }
+    updateInventoryUI(); updateHud(); draw();
+}
+
+function triggerGameOver() {
+    gameOver = true; running = false;
+    const speedBonusXp = activeMatchMode === 'speed' ? Math.round(matchXpEarned * 0.5) : 0;
+    if (speedBonusXp > 0) {
+        clientState.passXp += speedBonusXp;
+        matchXpEarned += speedBonusXp;
+    }
+    const today = new Date().toLocaleDateString('ko-KR');
+    const matchQuizAcc = matchQuizTotal > 0 ? Math.round((matchQuizCorrect / matchQuizTotal) * 100) : null;
+    const quizLine = matchQuizTotal > 0
+        ? `<br>🔬 퀴즈 정답률: <b style="color:#a78bfa;">${matchQuizAcc}%</b> (${matchQuizCorrect}/${matchQuizTotal})`
+        : '';
+
+    let summaryHtml = `최종 점수: <b style="color:#ffd76b; font-size:17px;">${score}점</b> · <b style="color:#38f2ff;">${lines}줄</b> 제거${quizLine}<br>⚡ 획득 배틀패스 XP: <b style="color:#4dff88;">+${matchXpEarned} XP</b>`;
+
+    if (activeMatchMode === 'ranked') {
+        const prevIdx = getTierIndexByLp(clientState.rankedLp);
+        clientState.rankedLp += score;
+        const newIdx = getTierIndexByLp(clientState.rankedLp);
+        clientState.rankedScores.push({ score, lines, date: today });
+        clientState.rankedScores.sort((a, b) => b.score - a.score);
+        clientState.rankedScores = clientState.rankedScores.slice(0, 5);
+        summaryHtml += `<br>🏆 랭크 LP 획득: <b style="color:#facc15;">+${score} LP</b> (총 ${clientState.rankedLp} LP)`;
+        if (newIdx > prevIdx) {
+            SFX.rankUp();
+            summaryHtml += `<div style="color:#4dff88; font-weight:bold; margin-top:8px;">🎉 승급! ${TIERS[newIdx].name} 티어 달성!</div>`;
+        } else {
+            SFX.gameOver();
+        }
+    } else {
+        SFX.gameOver();
+        const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.normal;
+        summaryHtml += `<div style="color:#94a3b8; margin-top:6px;">(${mObj.title} 완료)</div>`;
+    }
+    saveClientState();
+    document.getElementById('gameover-summary').innerHTML = summaryHtml;
+    document.getElementById('gameover-overlay').classList.add('active');
+}
+
+/* =========================================================
+   [SECTION 9] 캔버스 렌더링 & 메인 게임 루프
+========================================================= */
+function drawCell(ctx, x, y, size, color) {
+    const skin = clientState.equippedSkin || 'classic';
+    ctx.save();
+    if (skin === 'neon') {
+        ctx.shadowColor = color; ctx.shadowBlur = 10;
+        ctx.fillStyle = color; ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+    } else if (skin === 'pastel') {
+        ctx.fillStyle = color; ctx.globalAlpha *= 0.85;
+        ctx.beginPath(); ctx.roundRect(x + 1.5, y + 1.5, size - 3, size - 3, 5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 4, y + 4, size - 8, size * 0.25);
+    } else if (skin === 'gold') {
+        ctx.fillStyle = color; ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.strokeRect(x + 1.5, y + 1.5, size - 3, size - 3);
+    } else if (skin === 'mythic_void') {
+        ctx.shadowColor = '#d946ef'; ctx.shadowBlur = 12;
+        ctx.fillStyle = color; ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+        ctx.strokeStyle = '#f5d0fe'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+    } else {
+        ctx.fillStyle = color; ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = Math.max(1, size * 0.05);
+        ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+    }
+    ctx.restore();
+}
+
+function draw() {
+    if (!current || !grid) return;
+    const boardTheme = COSMETICS.board.find(b => b.id === clientState.equippedBoard) || COSMETICS.board[0];
+    bctx.save();
+    bctx.fillStyle = boardTheme.boardBg;
+    bctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
+
+    if (shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * shakeMag * 2;
+        const dy = (Math.random() - 0.5) * shakeMag * 2;
+        bctx.translate(dx, dy);
+    }
+
+    // 격자선
+    bctx.strokeStyle = boardTheme.gridLine;
+    bctx.lineWidth = 1;
+    for (let x = 0; x <= COLS; x++) { bctx.beginPath(); bctx.moveTo(x * cellSize, 0); bctx.lineTo(x * cellSize, boardCanvas.height); bctx.stroke(); }
+    for (let y = 0; y <= ROWS; y++) { bctx.beginPath(); bctx.moveTo(0, y * cellSize); bctx.lineTo(boardCanvas.width, y * cellSize); bctx.stroke(); }
+
+    // 고정 블록
+    for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+            if (grid[y][x]) drawCell(bctx, x * cellSize, y * cellSize, cellSize, grid[y][x]);
+        }
+    }
+
+    // 하드 드롭 잔상
+    dropTrails.forEach(tr => {
+        bctx.save();
+        bctx.globalAlpha = tr.alpha;
+        tr.cells.forEach(([cx, cy]) => {
+            const x = (tr.x + cx) * cellSize;
+            const y1 = (tr.startY + cy) * cellSize;
+            const y2 = (tr.endY + cy + 1) * cellSize;
+            const grad = bctx.createLinearGradient(0, y1, 0, y2);
+            grad.addColorStop(0, 'transparent');
+            grad.addColorStop(1, tr.color);
+            bctx.fillStyle = grad;
+            bctx.fillRect(x, y1, cellSize, Math.max(0, y2 - y1));
+        });
+        bctx.restore();
+    });
+
+    // 고스트 블록
+    if (clientState.settings.ghost) {
+        let ghostY = 0;
+        while (!collides(current, 0, ghostY + 1)) ghostY++;
+        bctx.save(); bctx.globalAlpha = 0.24;
+        current.cells.forEach(([cx, cy]) => {
+            const gy = current.y + cy + ghostY;
+            if (gy >= 0) drawCell(bctx, (current.x + cx) * cellSize, gy * cellSize, cellSize, current.color);
+        });
+        bctx.restore();
+    }
+
+    // 현재 낙하 중인 블록 (부드러운 연속 보간)
+    current.cells.forEach(([cx, cy]) => {
+        const gy = current.visualY + cy;
+        if (gy > -1.5) drawCell(bctx, (current.visualX + cx) * cellSize, gy * cellSize, cellSize, current.color);
+    });
+
+    // 줄 제거 플래시 & 파티클 & 콤보 텍스트
+    lineFlashes.forEach(f => {
+        bctx.save(); bctx.globalAlpha = f.life;
+        bctx.fillStyle = f.color;
+        const h = cellSize * f.life;
+        bctx.fillRect(0, (f.y + 0.5) * cellSize - h / 2, boardCanvas.width, h);
+        bctx.restore();
+    });
+    particles.forEach(p => {
+        bctx.save(); bctx.globalAlpha = p.life;
+        bctx.fillStyle = p.color;
+        bctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        bctx.restore();
+    });
+    floatingTexts.forEach(ft => {
+        bctx.save(); bctx.globalAlpha = ft.life;
+        bctx.font = `900 ${Math.max(14, Math.round(cellSize * 0.72))}px sans-serif`;
+        bctx.textAlign = 'center';
+        bctx.strokeStyle = '#000'; bctx.lineWidth = 4; bctx.strokeText(ft.text, ft.x, ft.y);
+        bctx.fillStyle = '#ffe49c'; bctx.fillText(ft.text, ft.x, ft.y);
+        bctx.restore();
+    });
+
+    bctx.restore();
+}
+
+function drawMiniPiece(ctx, key) {
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    if (!key) return;
+    const shape = SHAPES[key];
+    const size = Math.min(ctx.canvas.width, ctx.canvas.height) / 4.4;
+    const xs = shape.cells.map(c => c[0]), ys = shape.cells.map(c => c[1]);
+    const w = (Math.max(...xs) - Math.min(...xs) + 1) * size;
+    const h = (Math.max(...ys) - Math.min(...ys) + 1) * size;
+    const offX = (ctx.canvas.width - w) / 2 - Math.min(...xs) * size;
+    const offY = (ctx.canvas.height - h) / 2 - Math.min(...ys) * size;
+    shape.cells.forEach(([cx, cy]) => drawCell(ctx, offX + cx * size, offY + cy * size, size, shape.color));
+}
+function drawHold() { drawMiniPiece(hctx, holdPiece); }
+function drawNext() { drawMiniPiece(nctx, bag[0]); }
+
+function loop(t) {
+    if (!running) return;
+    const dt = Math.min(80, t - lastTime);
+    lastTime = t;
+    dropTimer += dt;
+    elapsedPlayMs += dt;
+    quizTimerMs += dt;
+
+    if (quizTimerMs >= nextQuizTimeMs) { draw(); triggerQuiz(); return; }
+
+    const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.ranked;
+    const timeBoost = Math.floor(elapsedPlayMs / mObj.boostMs);
+    let eff = dropInterval - timeBoost * 40;
+    if (elapsedPlayMs < slowEndMs) eff *= 1.6;
+    eff = Math.max(90, eff);
+
+    if (dropTimer >= eff) {
+        dropTimer -= eff;
+        if (!collides(current, 0, 1)) current.y++;
+        else { dropTimer = 0; lockPiece(false); if (!running) return; }
+    }
+
+    // 부드러운 낙하 및 좌우 이동 보간
+    const fallProg = collides(current, 0, 1) ? 0 : Math.min(1, dropTimer / eff);
+    const targetY = current.y + fallProg;
+    const lerp = 1 - Math.exp(-dt * 0.028);
+    current.visualX += (current.x - current.visualX) * lerp;
+    current.visualY += (targetY - current.visualY) * lerp;
+
+    // 이펙트 갱신
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    dropTrails.forEach(tr => tr.alpha -= dt * 0.0022);
+    dropTrails = dropTrails.filter(tr => tr.alpha > 0);
+    lineFlashes.forEach(f => f.life -= dt * 0.0038);
+    lineFlashes = lineFlashes.filter(f => f.life > 0);
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.life -= p.decay; });
+    particles = particles.filter(p => p.life > 0);
+    floatingTexts.forEach(ft => { ft.y -= dt * 0.04; ft.life -= dt * 0.0012; });
+    floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+
+    draw();
+    requestAnimationFrame(loop);
+}
+
+// 터치 스와이프 & 키보드 입력
+let touchStartX = null, touchStartY = null, touchMoved = false;
+boardCanvas.addEventListener('touchstart', e => {
+    const t = e.touches[0]; touchStartX = t.clientX; touchStartY = t.clientY; touchMoved = false;
+}, { passive: true });
+boardCanvas.addEventListener('touchmove', e => {
+    if (touchStartX === null) return;
+    const t = e.touches[0];
+    const dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
+    if (Math.abs(dx) > cellSize * 0.8) {
+        if (dx > 0) moveRight(); else moveLeft();
+        touchStartX = t.clientX; touchMoved = true;
+    } else if (dy > cellSize * 0.9) {
+        softDrop(); touchStartY = t.clientY; touchMoved = true;
+    }
+    e.preventDefault();
+}, { passive: false });
+boardCanvas.addEventListener('touchend', () => {
+    if (!touchMoved) rotatePiece();
+    touchStartX = null; touchStartY = null;
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+        const modeOverlay = document.getElementById('mode-select-overlay');
+        if (modeOverlay && modeOverlay.classList.contains('active')) {
+            closeModeSelectOverlay();
+            return;
+        }
+        const clientModal = document.getElementById('client-modal-backdrop');
+        if (clientModal && clientModal.classList.contains('active')) {
+            closeClientModal();
+            return;
+        }
+    }
+    if (!running) return;
+    if (e.key === 'ArrowLeft') moveLeft();
+    else if (e.key === 'ArrowRight') moveRight();
+    else if (e.key === 'ArrowDown') softDrop();
+    else if (e.key === 'ArrowUp') rotatePiece();
+    else if (e.code === 'Space') { e.preventDefault(); hardDrop(); }
+    else if (e.key === 'c' || e.key === 'C') doHold();
+    else if (e.key === 'Escape') openPauseModal();
+});
+
+window.onload = function () {
+    initLobbyBg();
+    drawLobbyBg();
+    updateLobbyUI();
+    resizeCanvases();
+    openWelcomeModalIfNeeded();
+};
+</script>
+</body>
+</html>
