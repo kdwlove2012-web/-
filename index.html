@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>TETRIS 클라이언트</title>
+<title>TETRIS 클라이언트 · PvP Edition</title>
+<!-- 실시간 방 코드 P2P 통신을 위한 PeerJS 라이브러리 -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -80,18 +82,6 @@
     .tier-svg-wrap { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 18px; }
 
     .top-right-bar { display: flex; align-items: center; gap: 8px; }
-    .currency-pill {
-        display: flex; align-items: center; gap: 6px;
-        background: rgba(12, 20, 38, 0.85);
-        border: 1px solid rgba(200, 155, 60, 0.45);
-        border-radius: 999px; padding: 6px 13px;
-        font-size: 13px; font-weight: 800; color: #ffe49c;
-        cursor: pointer; transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
-    }
-    .currency-pill:hover { transform: translateY(-1px); border-color: #f6e09c; box-shadow: 0 0 12px rgba(246, 224, 156, 0.3); }
-    .currency-pill.mythic { border-color: rgba(217, 70, 239, 0.55); color: #f5b8ff; }
-    .currency-pill.mythic:hover { border-color: #f0abfc; box-shadow: 0 0 12px rgba(217, 70, 239, 0.45); }
-
     .top-icon-btn {
         width: 36px; height: 36px; border-radius: 50%;
         border: 1px solid rgba(200, 155, 60, 0.38);
@@ -221,7 +211,7 @@
     .mini-event-label { font-size: 12px; font-weight: 800; color: #f8fafc; text-shadow: 0 2px 6px #000; }
 
     /* =========================================================
-       TFT 시그니처 '플레이' 버튼 (T 문양 없음, 호버 에너지 발광 + 광택 스윕)
+       TFT 시그니처 '플레이' 버튼
     ========================================================= */
     .tft-play-btn {
         position: relative;
@@ -352,8 +342,8 @@
         pointer-events: auto;
     }
     .mode-select-inner {
-        width: 100%; max-width: 760px; max-height: 92vh;
-        display: flex; flex-direction: column; align-items: center; gap: 20px;
+        width: 100%; max-width: 780px; max-height: 92vh;
+        display: flex; flex-direction: column; align-items: center; gap: 18px;
         padding: 6px 4px;
         transform: scale(0.95);
         transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -362,7 +352,7 @@
         transform: scale(1);
     }
     .mode-select-header {
-        width: 100%; max-width: 720px;
+        width: 100%; max-width: 740px;
         display: flex; align-items: center; justify-content: space-between;
         padding: 0 4px;
     }
@@ -385,11 +375,11 @@
         border-color: #f6e09c;
         transform: translateY(-1px);
     }
-    .mode-cards-rows { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 720px; }
-    .mode-cards-row { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; width: 100%; }
+    .mode-cards-rows { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 740px; }
+    .mode-cards-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; width: 100%; }
 
     .tft-mode-card {
-        position: relative; width: 220px; height: 220px; border-radius: 10px; overflow: hidden;
+        position: relative; width: 208px; height: 200px; border-radius: 10px; overflow: hidden;
         border: 2.5px solid #96773a; background: #10172b; cursor: pointer;
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
         transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
@@ -399,6 +389,23 @@
         border-color: #7efeff; transform: translateY(-4px) scale(1.03);
         animation: modeCardGlow 1.6s ease-in-out infinite alternate;
     }
+    .tft-mode-card.pvp-card-accent {
+        border-color: #e11d48;
+    }
+    .tft-mode-card.pvp-card-accent:hover {
+        border-color: #fda4af;
+    }
+    .tft-mode-card.pvp-card-accent.selected {
+        border-color: #7efeff;
+    }
+    .pvp-new-badge {
+        position: absolute; top: 9px; left: 9px; z-index: 3;
+        background: linear-gradient(135deg, #f43f5e, #e11d48);
+        color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
+        padding: 3px 8px; border-radius: 999px;
+        border: 1px solid rgba(255, 228, 230, 0.7);
+        box-shadow: 0 2px 10px rgba(244, 63, 94, 0.65);
+    }
     @keyframes modeCardGlow {
         0%   { box-shadow: 0 0 20px rgba(56, 242, 255, 0.72), 0 0 6px rgba(255, 255, 255, 0.6), 0 14px 34px rgba(0, 0, 0, 0.75); }
         100% { box-shadow: 0 0 34px rgba(110, 250, 255, 1), 0 0 12px rgba(255, 255, 255, 0.9), 0 16px 38px rgba(0, 0, 0, 0.8); }
@@ -407,7 +414,7 @@
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     }
     .mode-card-art-emoji {
-        font-size: 74px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65));
+        font-size: 68px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65));
         transition: transform 0.25s ease;
     }
     .tft-mode-card:hover .mode-card-art-emoji { transform: scale(1.12); }
@@ -420,15 +427,15 @@
         display: flex; align-items: center; justify-content: space-between;
         padding: 10px 12px;
     }
-    .mode-card-name { font-size: 16px; font-weight: 900; color: #f8fafc; text-shadow: 0 2px 6px #000; }
+    .mode-card-name { font-size: 15px; font-weight: 900; color: #f8fafc; text-shadow: 0 2px 6px #000; }
     .mode-card-emblem {
-        width: 34px; height: 34px; border-radius: 50%;
+        width: 32px; height: 32px; border-radius: 50%;
         background: #141c30; border: 2px solid #e4ba59;
-        display: flex; align-items: center; justify-content: center; font-size: 16px;
+        display: flex; align-items: center; justify-content: center; font-size: 15px;
         box-shadow: 0 2px 10px rgba(0,0,0,0.65);
     }
     .mode-select-bottom {
-        width: 100%; max-width: 720px;
+        width: 100%; max-width: 740px;
         display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
         background: rgba(12, 19, 36, 0.82); border: 1px solid rgba(200, 155, 60, 0.42);
         border-radius: 14px; padding: 14px 20px;
@@ -437,79 +444,6 @@
     .mode-select-info { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 4px; }
     .mode-select-info b { font-size: 16px; color: #ffe49c; }
     .mode-select-info span { font-size: 13px; color: #cbd5e1; line-height: 1.45; }
-
-    /* =========================================================
-       [화면 2] TFT 스타일 전체 화면 '상점' (치장품 전용, 뽑기 없음)
-    ========================================================= */
-    #shop-screen {
-        background: radial-gradient(circle at 30% 20%, #1d1b42 0%, #0b1022 65%, #060913 100%);
-    }
-    .shop-layout { flex: 1; min-height: 0; display: flex; }
-    .shop-sidebar {
-        width: 200px; flex-shrink: 0; padding: 20px 12px;
-        border-right: 1px solid rgba(200, 155, 60, 0.2);
-        background: rgba(7, 11, 22, 0.55);
-        display: flex; flex-direction: column; gap: 8px;
-    }
-    .shop-tab-btn {
-        display: flex; align-items: center; gap: 10px;
-        padding: 12px 14px; border-radius: 10px; border: 1px solid transparent;
-        background: transparent; color: #cbd5e1; font-size: 14px; font-weight: 800;
-        cursor: pointer; text-align: left; transition: all 0.18s;
-    }
-    .shop-tab-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
-    .shop-tab-btn.active {
-        background: linear-gradient(90deg, rgba(200, 155, 60, 0.25) 0%, rgba(200, 155, 60, 0.04) 100%);
-        border-color: rgba(200, 155, 60, 0.55); color: #ffe49c;
-    }
-    .shop-content { flex: 1; min-width: 0; padding: 22px 26px; }
-    .shop-section-head {
-        display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-        margin-bottom: 18px;
-    }
-    .shop-section-head h3 { margin: 0; font-size: 18px; color: #ffe49c; }
-    .shop-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
-    .filter-pill {
-        background: rgba(16, 24, 46, 0.85); border: 1px solid rgba(148, 163, 184, 0.3);
-        color: #cbd5e1; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 700;
-        cursor: pointer; transition: all 0.18s;
-    }
-    .filter-pill.active, .filter-pill:hover { border-color: #f6e09c; color: #ffe49c; background: rgba(200, 155, 60, 0.2); }
-
-    .cosmetic-grid {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px;
-    }
-    .shop-card {
-        position: relative; overflow: hidden;
-        background: #111a30; border: 1.5px solid rgba(200, 155, 60, 0.35);
-        border-radius: 12px; display: flex; flex-direction: column;
-        transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-    }
-    .shop-card:hover { transform: translateY(-4px); border-color: #f6e09c; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55); }
-    .shop-card.mythic-card { border-color: rgba(217, 70, 239, 0.65); }
-    .shop-card-preview {
-        height: 118px; display: flex; align-items: center; justify-content: center;
-        font-size: 46px; position: relative;
-    }
-    .shop-card-tag {
-        position: absolute; top: 8px; left: 8px;
-        font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-        background: rgba(6, 10, 20, 0.8); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18);
-    }
-    .shop-card-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .shop-card-title { font-size: 14px; font-weight: 900; color: #f8fafc; }
-    .shop-card-desc { font-size: 11px; color: #94a3b8; line-height: 1.4; flex: 1; }
-    .shop-card-action {
-        width: 100%; border: none; border-radius: 8px; padding: 9px;
-        font-size: 13px; font-weight: 900; cursor: pointer; margin-top: 4px;
-        background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
-        transition: filter 0.15s, transform 0.15s;
-    }
-    .shop-card-action:hover:not(:disabled) { filter: brightness(1.14); transform: translateY(-1px); }
-    .shop-card-action.mythic-btn { background: linear-gradient(135deg, #a21caf, #7e22ce); }
-    .shop-card-action.owned { background: #14532d; color: #86efac; }
-    .shop-card-action.equipped { background: #334155; color: #facc15; cursor: default; }
-    .shop-card-action:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* =========================================================
        [화면 3] TFT 스타일 6슬롯 '개인 설정(로드아웃)' 화면
@@ -566,7 +500,7 @@
     .loadout-rand-btn:hover { background: rgba(200, 155, 60, 0.2); transform: translateY(-1px); }
 
     /* =========================================================
-       [화면 4] 인게임 테트리스 화면
+       [화면 4] 인게임 테트리스 화면 + PvP 상대 보드 패널
     ========================================================= */
     #game-screen { background: #0d0d16; }
     #top-bar {
@@ -586,11 +520,70 @@
         flex: 1; display: flex; justify-content: center; align-items: center;
         gap: 12px; padding: 8px; overflow: hidden; min-height: 0;
     }
-    #board-wrap { position: relative; height: 100%; max-height: 100%; aspect-ratio: 10/20; }
+    #board-wrap { position: relative; height: 100%; max-height: 100%; aspect-ratio: 10/20; display: flex; }
     canvas#board {
         display: block; height: 100%; width: 100%; background: #000;
         border-radius: 6px; border: 2px solid #33334d;
     }
+
+    /* PvP 내 보드 왼쪽 방해 줄(공격 예고) 게이지 */
+    #pvp-garbage-gauge {
+        display: none;
+        position: absolute; left: -12px; top: 0; bottom: 0; width: 8px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(244, 63, 94, 0.45);
+        border-radius: 4px; overflow: hidden;
+        flex-direction: column; justify-content: flex-end;
+    }
+    #pvp-garbage-gauge.active { display: flex; }
+    #pvp-garbage-fill {
+        width: 100%; height: 0%;
+        background: linear-gradient(180deg, #ff9966 0%, #f43f5e 60%, #9f1239 100%);
+        box-shadow: 0 0 10px rgba(244, 63, 94, 0.9);
+        transition: height 0.2s ease;
+    }
+
+    /* PvP 상대방 실시간 보드 패널 */
+    #pvp-opponent-panel {
+        display: none;
+        flex-direction: column; align-items: center; justify-content: center;
+        gap: 6px; height: 88%; max-height: 100%;
+        background: linear-gradient(180deg, rgba(24, 18, 42, 0.94) 0%, rgba(12, 14, 28, 0.94) 100%);
+        border: 1.5px solid rgba(244, 63, 94, 0.55);
+        border-radius: 12px; padding: 8px;
+        box-shadow: 0 0 22px rgba(244, 63, 94, 0.18);
+        flex-shrink: 0;
+    }
+    #pvp-opponent-panel.active { display: flex; }
+    .opp-header {
+        display: flex; align-items: center; gap: 6px; width: 100%;
+        padding: 4px 6px; border-radius: 8px;
+        background: rgba(244, 63, 94, 0.12);
+        border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+    .opp-avatar {
+        width: 28px; height: 28px; border-radius: 50%;
+        background: #1a1f36; border: 1.5px solid #fb7185;
+        display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+    }
+    .opp-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
+    .opp-name { font-size: 11px; font-weight: 900; color: #ffe4e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .opp-sub { font-size: 10px; color: #fda4af; font-weight: 700; }
+    #opp-board-wrap {
+        flex: 1; min-height: 0; aspect-ratio: 10/20; position: relative;
+    }
+    canvas#opponent-board {
+        display: block; width: 100%; height: 100%;
+        background: #060812; border-radius: 5px;
+        border: 1.5px solid rgba(244, 63, 94, 0.45);
+    }
+    .opp-status-pill {
+        width: 100%; text-align: center; font-size: 10px; font-weight: 800;
+        padding: 3px 6px; border-radius: 6px;
+        background: rgba(15, 23, 42, 0.85); color: #fda4af;
+        border: 1px solid rgba(244, 63, 94, 0.28);
+    }
+
     #side-panel {
         display: flex; flex-direction: column; gap: 8px;
         width: 86px; flex-shrink: 0; max-height: 100%;
@@ -633,6 +626,73 @@
     .spacer { flex: 1; max-width: 14px; }
 
     /* =========================================================
+       PvP 방 코드 로비 & 카운트다운 오버레이
+    ========================================================= */
+    .pvp-code-box {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        background: rgba(6, 11, 24, 0.9);
+        border: 2px dashed rgba(56, 242, 255, 0.65);
+        border-radius: 12px; padding: 12px 16px; margin: 10px 0 14px;
+    }
+    .pvp-code-text {
+        font-family: 'Courier New', monospace;
+        font-size: 26px; font-weight: 900; letter-spacing: 5px;
+        color: #7efeff; text-shadow: 0 0 14px rgba(56, 242, 255, 0.6);
+    }
+    .pvp-vs-banner {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        background: rgba(15, 23, 42, 0.85);
+        border: 1.5px solid rgba(200, 155, 60, 0.45);
+        border-radius: 12px; padding: 14px; margin: 10px 0 14px;
+    }
+    .pvp-player-card {
+        flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+    }
+    .pvp-player-card .av {
+        width: 48px; height: 48px; border-radius: 50%;
+        background: #16213e; border: 2px solid #f6e09c;
+        display: flex; align-items: center; justify-content: center; font-size: 24px;
+    }
+    .pvp-player-card .nm { font-size: 13px; font-weight: 900; color: #f8fafc; }
+    .pvp-player-card .tr { font-size: 11px; color: #94a3b8; font-weight: 700; }
+    .pvp-vs-badge {
+        font-size: 20px; font-weight: 900; color: #f43f5e;
+        text-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
+    }
+    .pvp-status-line {
+        font-size: 12px; color: #cbd5e1; text-align: center;
+        padding: 8px 10px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04); margin-bottom: 12px;
+    }
+    .pvp-tab-bar {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+    }
+    .pvp-tab-btn {
+        padding: 10px; border-radius: 10px;
+        border: 1.5px solid rgba(148, 163, 184, 0.25);
+        background: rgba(15, 23, 42, 0.7); color: #94a3b8;
+        font-size: 13px; font-weight: 800; cursor: pointer; transition: all 0.18s;
+    }
+    .pvp-tab-btn.active {
+        border-color: #38f2ff; color: #ffffff;
+        background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(30, 58, 138, 0.45));
+        box-shadow: 0 0 12px rgba(56, 242, 255, 0.25);
+    }
+    #pvp-countdown-overlay {
+        z-index: 80; background: rgba(4, 7, 15, 0.65);
+    }
+    #pvp-countdown-text {
+        font-size: 84px; font-weight: 900; color: #7efeff;
+        text-shadow: 0 0 28px rgba(56, 242, 255, 0.9), 0 6px 20px #000;
+        animation: countPop 0.85s ease-out;
+    }
+    @keyframes countPop {
+        0%   { transform: scale(1.7); opacity: 0; }
+        30%  { transform: scale(1); opacity: 1; }
+        100% { transform: scale(0.92); opacity: 0.9; }
+    }
+
+    /* =========================================================
        인게임 & 클라이언트 공용 모달 / 오버레이
     ========================================================= */
     .overlay-layer {
@@ -673,11 +733,13 @@
     .big-btn {
         background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff;
         border: 1px solid #60a5fa; border-radius: 999px;
-        padding: 12px 30px; font-size: 15px; font-weight: 900; cursor: pointer;
+        padding: 12px 26px; font-size: 14px; font-weight: 900; cursor: pointer;
         transition: filter 0.15s, transform 0.15s;
     }
-    .big-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    .big-btn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+    .big-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .big-btn.gold { background: linear-gradient(135deg, #d97706, #b45309); border-color: #fde68a; }
+    .big-btn.crimson { background: linear-gradient(135deg, #e11d48, #9f1239); border-color: #fda4af; }
     .big-btn.secondary { background: #26314d; border-color: #475569; }
 
     .quiz-opt {
@@ -750,8 +812,10 @@
         .loadout-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: auto; width: 100%; }
         .loadout-slot.tall { grid-row: span 1; min-height: 135px; }
         .loadout-slot { min-height: 115px; }
-        .tft-mode-card { width: 155px; height: 165px; }
-        .mode-card-art-emoji { font-size: 54px; }
+        .tft-mode-card { width: 148px; height: 158px; }
+        .mode-card-art-emoji { font-size: 48px; }
+        #pvp-opponent-panel { height: 74%; padding: 5px; }
+        #side-panel { width: 72px; }
     }
 </style>
 </head>
@@ -813,7 +877,7 @@
                 </button>
             </nav>
 
-            <button class="patch-note-link" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('patchnotes')">패치 노트 2.2 ↗</button>
+            <button class="patch-note-link" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('patchnotes')">패치 노트 2.6 ↗</button>
         </aside>
 
         <!-- 중앙 SVG TETRIS 히어로 -->
@@ -821,7 +885,6 @@
             <div class="hero-spotlight"></div>
             <svg class="tetris-hero-logo" viewBox="0 0 600 400" xmlns="http://www.w3.org/2000/svg" aria-label="TETRIS">
                 <defs>
-                    <!-- 3D T자 프레임 그라데이션 -->
                     <linearGradient id="tBevelOuter" x1="0%" y1="0%" x2="0%" y2="100%">
                         <stop offset="0%" stop-color="#4e79c7"/>
                         <stop offset="50%" stop-color="#3359a3"/>
@@ -836,8 +899,6 @@
                         <stop offset="35%" stop-color="#17204d"/>
                         <stop offset="100%" stop-color="#26306e"/>
                     </linearGradient>
-
-                    <!-- 공식 스타일 6색 글자 그라데이션 -->
                     <linearGradient id="gT1" x1="0%" y1="0%" x2="0%" y2="100%">
                         <stop offset="0%" stop-color="#ff4d63"/><stop offset="55%" stop-color="#ef233c"/><stop offset="100%" stop-color="#c91028"/>
                     </linearGradient>
@@ -856,8 +917,6 @@
                     <linearGradient id="gS" x1="0%" y1="0%" x2="0%" y2="100%">
                         <stop offset="0%" stop-color="#d946ef"/><stop offset="55%" stop-color="#a832a8"/><stop offset="100%" stop-color="#6b1d7a"/>
                     </linearGradient>
-
-                    <!-- 글자 상단 곡선 유리 광택 클립 -->
                     <clipPath id="tetrisGlossClip">
                         <path d="M 30 30 H 570 V 142 Q 300 84 30 142 Z"/>
                     </clipPath>
@@ -867,44 +926,32 @@
                     </linearGradient>
                 </defs>
 
-                <!-- 1. 외곽 3D 그림자/테두리 T-프레임 -->
                 <path d="M 10 10 H 590 V 222 H 412 V 392 H 188 V 222 H 10 Z"
                       fill="#14234a" stroke="#0d1733" stroke-width="4" stroke-linejoin="miter"/>
-                <!-- 2. 밝은 파란색 3D 베벨 페이스 -->
                 <path d="M 16 16 H 584 V 214 H 404 V 384 H 196 V 214 H 16 Z"
                       fill="url(#tBevelOuter)" stroke="#638fe0" stroke-width="2.5" stroke-linejoin="miter"/>
-                <!-- 3. 중간 음각 이중 베벨 -->
                 <path d="M 28 28 H 572 V 202 H 392 V 372 H 208 V 202 H 28 Z"
                       fill="url(#tBevelMid)" stroke="#1b3066" stroke-width="2.5" stroke-linejoin="miter"/>
-                <!-- 4. 내부 딥 네이비 웰 -->
                 <path d="M 36 36 H 564 V 194 H 384 V 364 H 216 V 194 H 36 Z"
                       fill="url(#tInnerWell)" stroke="#4c74c4" stroke-width="2" stroke-linejoin="miter"/>
 
-                <!-- 5. 공식 스타일 전용 벡터 레터링 (T E T R I S) -->
                 <g stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-                    <!-- T (빨강) -->
                     <path id="ltr-T1" d="M 52 50 H 134 V 84 H 110 V 178 H 76 V 84 H 52 Z"
                           fill="url(#gT1)" stroke="#ff5c72"/>
-                    <!-- E (주황-노랑, 하단 각진 꼬리) -->
                     <path id="ltr-E" d="M 144 50 H 224 V 82 H 178 V 98 H 218 L 204 128 H 178 V 146 H 222 L 238 178 H 168 Q 144 178 144 154 Z"
                           fill="url(#gE)" stroke="#ffb833"/>
-                    <!-- T (노랑-주황) -->
                     <path id="ltr-T2" d="M 234 50 H 316 V 84 H 292 V 178 H 258 V 84 H 234 Z"
                           fill="url(#gT2)" stroke="#ffe84d"/>
-                    <!-- R (연두-초록, 내부 홀 + 각진 다리) -->
                     <path id="ltr-R" fill-rule="evenodd"
                           d="M 326 50 H 376 C 406 50 416 66 416 90 C 416 108 408 119 396 125 L 418 178 H 384 L 362 132 H 358 V 178 H 326 Z
                              M 358 78 V 104 H 373 C 383 104 386 99 386 91 C 386 83 383 78 373 78 Z"
                           fill="url(#gR)" stroke="#74e84a"/>
-                    <!-- I (하늘-파랑) -->
                     <path id="ltr-I" d="M 426 50 H 460 V 178 H 426 Z"
                           fill="url(#gI)" stroke="#5ce1ff"/>
-                    <!-- S (보라-마젠타, 각진 상단/하단 날개) -->
                     <path id="ltr-S" d="M 546 50 L 528 84 H 504 C 497 84 495 88 498 94 L 538 134 C 552 148 544 178 518 178 H 470 V 144 H 504 C 511 144 513 139 508 133 L 474 96 C 462 82 470 50 498 50 Z"
                           fill="url(#gS)" stroke="#e066ff"/>
                 </g>
 
-                <!-- 6. 글자 상단 곡선 유리 광택 하이라이트 (Glossy Split) -->
                 <g clip-path="url(#tetrisGlossClip)" fill="url(#glossFill)" pointer-events="none">
                     <use href="#ltr-T1"/>
                     <use href="#ltr-E"/>
@@ -914,13 +961,12 @@
                     <use href="#ltr-S"/>
                 </g>
 
-                <!-- 등록상표 기호 ® -->
                 <g transform="translate(550, 74)">
                     <circle cx="0" cy="0" r="7.5" fill="none" stroke="#c058d8" stroke-width="1.6"/>
                     <text x="0" y="3.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#c058d8">R</text>
                 </g>
             </svg>
-            <div class="hero-caption">🔬 과학 퀴즈 &amp; 10단계 랭크 테트리스 클라이언트</div>
+            <div class="hero-caption">🔬 과학 퀴즈 · 10단계 랭크 · ⚔️ 1:1 PvP 방 코드 대전</div>
         </section>
 
         <!-- 우측 패널 -->
@@ -961,7 +1007,7 @@
         </div>
 
         <div class="mode-cards-rows">
-            <!-- 상단 메인 모드: 일반 / 랭크 게임 -->
+            <!-- 상단 메인 모드: 일반 / 랭크 게임 / 1:1 PvP -->
             <div class="mode-cards-row">
                 <div class="tft-mode-card" id="mode-card-normal" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('normal')">
                     <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #38bdf8 0%, #1e3a8a 58%, #0c142c 100%);">
@@ -984,6 +1030,18 @@
                         <span class="mode-card-emblem">🏆</span>
                     </div>
                 </div>
+
+                <div class="tft-mode-card pvp-card-accent" id="mode-card-pvp" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('pvp')">
+                    <span class="pvp-new-badge">NEW · 방 코드</span>
+                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #fb7185 0%, #9f1239 52%, #1a0b1e 100%);">
+                        <div class="mode-card-art-emoji">🥊</div>
+                    </div>
+                    <div class="mode-card-vignette"></div>
+                    <div class="mode-card-footer">
+                        <span class="mode-card-name">1:1 PvP 대전</span>
+                        <span class="mode-card-emblem">🔥</span>
+                    </div>
+                </div>
             </div>
 
             <!-- 하단 특수 모드: 스피드 러시 / 퀴즈 챌린지 -->
@@ -995,7 +1053,7 @@
                     <div class="mode-card-vignette"></div>
                     <div class="mode-card-footer">
                         <span class="mode-card-name">스피드 러시</span>
-                        <span class="mode-card-emblem">🔥</span>
+                        <span class="mode-card-emblem">🚀</span>
                     </div>
                 </div>
 
@@ -1021,115 +1079,12 @@
                 <div class="tft-play-recess">
                     <div class="tft-play-chevron-rim">
                         <div class="tft-play-chevron-fill">
-                            <span class="tft-play-label">게임 시작</span>
+                            <span class="tft-play-label" id="mode-launch-label">게임 시작</span>
                         </div>
                     </div>
                 </div>
             </button>
         </div>
-    </div>
-</div>
-
-<!-- =========================================================
-     [화면 2] TFT 스타일 전체 화면 '상점' (치장품 전용, 뽑기 없음)
-========================================================= -->
-<div id="mode-select-screen" class="screen">
-    <div class="subscreen-topbar">
-        <button class="back-title-btn" onmouseenter="window.SFX && SFX.hover()" onclick="SFX.back(); switchToScreen('lobby-screen')">‹ &nbsp;게임 모드 선택</button>
-        <div class="top-right-bar">
-            <button class="top-icon-btn" id="mode-bgm-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleBgm()" title="배경음악(BGM) 켜기/끄기">🎵</button>
-            <button class="top-icon-btn" id="mode-sound-btn" onmouseenter="window.SFX && SFX.hover()" onclick="toggleSound()" title="효과음(SFX) 켜기/끄기">🔊</button>
-        </div>
-    </div>
-    <div class="mode-select-stage nice-scroll">
-        <div class="mode-cards-rows">
-            <!-- 상단 메인 모드: 일반 / 랭크 게임 -->
-            <div class="mode-cards-row">
-                <div class="tft-mode-card" id="mode-card-normal" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('normal')">
-                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #38bdf8 0%, #1e3a8a 58%, #0c142c 100%);">
-                        <div class="mode-card-art-emoji">👻</div>
-                    </div>
-                    <div class="mode-card-vignette"></div>
-                    <div class="mode-card-footer">
-                        <span class="mode-card-name">일반</span>
-                        <span class="mode-card-emblem">⚔️</span>
-                    </div>
-                </div>
-
-                <div class="tft-mode-card" id="mode-card-ranked" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('ranked')">
-                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #f59e0b 0%, #3b2d63 55%, #11152b 100%);">
-                        <div class="mode-card-art-emoji">🐧</div>
-                    </div>
-                    <div class="mode-card-vignette"></div>
-                    <div class="mode-card-footer">
-                        <span class="mode-card-name">랭크 게임</span>
-                        <span class="mode-card-emblem">🏆</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 하단 특수 모드: 스피드 러시 / 퀴즈 챌린지 -->
-            <div class="mode-cards-row">
-                <div class="tft-mode-card" id="mode-card-speed" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('speed')">
-                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #fbbf24 0%, #9a3412 58%, #260d18 100%);">
-                        <div class="mode-card-art-emoji">⚡</div>
-                    </div>
-                    <div class="mode-card-vignette"></div>
-                    <div class="mode-card-footer">
-                        <span class="mode-card-name">스피드 러시</span>
-                        <span class="mode-card-emblem">🔥</span>
-                    </div>
-                </div>
-
-                <div class="tft-mode-card" id="mode-card-quiz" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('quiz')">
-                    <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #a855f7 0%, #312e81 58%, #0f102b 100%);">
-                        <div class="mode-card-art-emoji">🔬</div>
-                    </div>
-                    <div class="mode-card-vignette"></div>
-                    <div class="mode-card-footer">
-                        <span class="mode-card-name">퀴즈 챌린지</span>
-                        <span class="mode-card-emblem">🧪</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="mode-select-bottom">
-            <div class="mode-select-info">
-                <b id="mode-detail-title">🏆 랭크 게임</b>
-                <span id="mode-detail-desc">점수에 따라 LP와 10단계 티어(아이언→챌린저)가 상승하며 TOP 5 순위표에 기록됩니다.</span>
-            </div>
-            <button class="tft-play-btn" onmouseenter="window.SFX && SFX.playHover()" onclick="launchGameFromLobby()" aria-label="게임 시작">
-                <div class="tft-play-recess">
-                    <div class="tft-play-chevron-rim">
-                        <div class="tft-play-chevron-fill">
-                            <span class="tft-play-label">게임 시작</span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- =========================================================
-     [화면 2] TFT 스타일 전체 화면 '상점' (시즌 / 신화급 / 구매 내역)
-========================================================= -->
-<div id="shop-screen" class="screen">
-    <div class="subscreen-topbar">
-        <button class="back-title-btn" onmouseenter="window.SFX && SFX.hover()" onclick="SFX.back(); switchToScreen('lobby-screen')">‹ &nbsp;상점</button>
-        <div class="top-right-bar">
-            <div class="currency-pill"><span>💎</span><span id="shop-screen-coin">0</span></div>
-            <div class="currency-pill mythic"><span>🏅</span><span id="shop-screen-medal">0</span></div>
-        </div>
-    </div>
-    <div class="shop-layout">
-        <aside class="shop-sidebar">
-            <button class="shop-tab-btn active" id="shop-tab-season" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('season')">🛍️ 시즌 상점</button>
-            <button class="shop-tab-btn" id="shop-tab-mythic" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('mythic')">✨ 신화급</button>
-            <button class="shop-tab-btn" id="shop-tab-history" onmouseenter="window.SFX && SFX.hover()" onclick="setShopTab('history')">📜 구매 내역</button>
-        </aside>
-        <section class="shop-content nice-scroll" id="shop-screen-content"></section>
     </div>
 </div>
 
@@ -1193,7 +1148,7 @@
 </div>
 
 <!-- =========================================================
-     [화면 4] 인게임 테트리스 화면
+     [화면 4] 인게임 테트리스 화면 (솔로 & PvP 공용)
 ========================================================= -->
 <div id="game-screen" class="screen">
     <div id="top-bar">
@@ -1220,7 +1175,29 @@
                 <span>속도늦춤</span><div class="item-emoji">🐢</div><div class="item-badge" id="item-count-slowDown">0</div>
             </div>
         </div>
-        <div id="board-wrap"><canvas id="board"></canvas></div>
+
+        <div id="board-wrap">
+            <!-- PvP 수신 방해 줄 경고 게이지 -->
+            <div id="pvp-garbage-gauge" title="수신 대기 방해 줄">
+                <div id="pvp-garbage-fill"></div>
+            </div>
+            <canvas id="board"></canvas>
+        </div>
+
+        <!-- PvP 상대방 실시간 보드 패널 -->
+        <div id="pvp-opponent-panel">
+            <div class="opp-header">
+                <div class="opp-avatar" id="opp-avatar">🤖</div>
+                <div class="opp-meta">
+                    <div class="opp-name" id="opp-name">상대방</div>
+                    <div class="opp-sub" id="opp-score-txt">0점 · 0줄</div>
+                </div>
+            </div>
+            <div id="opp-board-wrap">
+                <canvas id="opponent-board"></canvas>
+            </div>
+            <div class="opp-status-pill" id="opp-status-pill">⚔️ 대전 중</div>
+        </div>
     </div>
 
     <div id="controls">
@@ -1239,6 +1216,82 @@
 <!-- =========================================================
      공용 모달 / 오버레이 모음
 ========================================================= -->
+<!-- PvP 방 코드 생성 / 참가 로비 오버레이 -->
+<div id="pvp-lobby-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:440px;">
+        <div class="modal-head">
+            <h2>🥊 1:1 PvP 방 코드 대전</h2>
+            <button class="modal-close-btn" onclick="PvP.closeLobby()">✕</button>
+        </div>
+        <div class="modal-body nice-scroll">
+            <div class="pvp-tab-bar" id="pvp-tab-bar">
+                <button class="pvp-tab-btn active" id="pvp-tab-create" onclick="PvP.switchTab('create')">🏠 방 만들기</button>
+                <button class="pvp-tab-btn" id="pvp-tab-join" onclick="PvP.switchTab('join')">🔑 코드로 참가</button>
+            </div>
+
+            <!-- 방 만들기 뷰 -->
+            <div id="pvp-view-create">
+                <div style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+                    방 코드를 생성해 친구에게 공유하세요. 상대방이 코드를 입력하면 실시간 1:1 대전이 연결됩니다.
+                </div>
+                <div class="pvp-code-box">
+                    <span class="pvp-code-text" id="pvp-room-code-display">------</span>
+                    <button class="shop-buy-btn" id="pvp-copy-btn" onclick="PvP.copyRoomCode()">📋 복사</button>
+                </div>
+                <div class="pvp-status-line" id="pvp-create-status">⏳ 방을 생성하는 중...</div>
+            </div>
+
+            <!-- 코드로 참가 뷰 -->
+            <div id="pvp-view-join" style="display:none;">
+                <div style="font-size:12px; color:#cbd5e1; line-height:1.5; margin-bottom:10px;">
+                    호스트에게 전달받은 6자리 방 코드를 입력해 입장하세요.
+                </div>
+                <div style="display:flex; gap:8px; margin-bottom:12px;">
+                    <input type="text" id="pvp-join-input" class="text-input" maxlength="6" placeholder="예: A7K9X2"
+                           style="text-transform:uppercase; letter-spacing:3px; font-family:'Courier New', monospace; font-size:18px; text-align:center;">
+                    <button class="big-btn" style="border-radius:10px; padding:10px 20px; flex-shrink:0;" onclick="PvP.joinRoom()">입장</button>
+                </div>
+                <div class="pvp-status-line" id="pvp-join-status">방 코드를 입력하고 입장을 눌러주세요.</div>
+            </div>
+
+            <!-- 연결 완료 VS 배너 -->
+            <div id="pvp-connected-view" style="display:none;">
+                <div class="pvp-vs-banner">
+                    <div class="pvp-player-card">
+                        <div class="av" id="pvp-me-av">🧩</div>
+                        <div class="nm" id="pvp-me-nm">나</div>
+                        <div class="tr" id="pvp-me-tr">아이언</div>
+                    </div>
+                    <div class="pvp-vs-badge">VS</div>
+                    <div class="pvp-player-card">
+                        <div class="av" id="pvp-opp-av">🥊</div>
+                        <div class="nm" id="pvp-opp-nm">상대방</div>
+                        <div class="tr" id="pvp-opp-tr">대기 중</div>
+                    </div>
+                </div>
+                <div class="pvp-status-line" id="pvp-ready-status">✅ 상대방과 연결되었습니다!</div>
+                <div style="display:flex; gap:8px; justify-content:center;">
+                    <button class="big-btn crimson" id="pvp-start-match-btn" style="width:100%;" onclick="PvP.hostStartMatch()">⚔️ 대전 시작!</button>
+                </div>
+            </div>
+
+            <!-- PvP 규칙 안내 & 솔로 AI 테스트 버튼 -->
+            <div class="c-row" style="margin-top:12px;">
+                <div class="c-row-info">
+                    <b>⚔️ PvP 공격 규칙</b>
+                    <span>• 2줄→1줄 / 3줄→2줄 / 테트리스(4줄)→4줄 방해 줄 공격!<br>• 과학 퀴즈 정답 시 상대에게 <b>+2줄 공격</b> &amp; 내 방해 줄 상쇄!</span>
+                </div>
+            </div>
+            <button class="big-btn secondary" id="pvp-bot-btn" style="width:100%; margin-top:4px;" onclick="PvP.startBotPractice()">🤖 AI 봇과 PvP 연습 대전 (즉시 시작)</button>
+        </div>
+    </div>
+</div>
+
+<!-- PvP 카운트다운 오버레이 -->
+<div id="pvp-countdown-overlay" class="overlay-layer">
+    <div id="pvp-countdown-text">3</div>
+</div>
+
 <!-- 클라이언트 공용 모달 (배틀패스 / 순위표 / 일일미션 / 패치노트 / 로드아웃 슬롯) -->
 <div id="client-modal-backdrop" class="overlay-layer" onclick="if(event.target===this) closeClientModal()">
     <div class="modal-card">
@@ -1272,12 +1325,12 @@
 <!-- 인게임 일시정지 모달 -->
 <div id="pause-overlay" class="overlay-layer">
     <div class="modal-card" style="max-width:340px;">
-        <div class="modal-head"><h2>⏸ 일시정지</h2></div>
+        <div class="modal-head"><h2>⏸ 메뉴</h2></div>
         <div class="modal-body" style="text-align:center;">
             <p id="pause-desc" style="color:#cbd5e1; font-size:13px; margin-bottom:18px;">게임을 계속 진행하시겠습니까?</p>
             <div style="display:flex; flex-direction:column; gap:10px;">
                 <button class="big-btn" onclick="resumeFromPause()">▶ 계속하기</button>
-                <button class="big-btn secondary" onclick="restartCurrentMatch()">🔄 다시 시작</button>
+                <button class="big-btn secondary" id="pause-restart-btn" onclick="restartCurrentMatch()">🔄 다시 시작</button>
                 <button class="big-btn secondary" onclick="returnToLobby()">🏠 로비로 나가기</button>
             </div>
         </div>
@@ -1323,7 +1376,7 @@
         <div class="modal-body" style="text-align:center;">
             <div id="gameover-summary" style="font-size:13px; color:#e2e8f0; line-height:1.6; margin-bottom:14px;"></div>
             <div style="display:flex; gap:10px; justify-content:center;">
-                <button class="big-btn" onclick="restartCurrentMatch()">🔄 다시 도전</button>
+                <button class="big-btn" id="gameover-retry-btn" onclick="handleGameOverRetry()">🔄 다시 도전</button>
                 <button class="big-btn secondary" onclick="returnToLobby()">🏠 로비로</button>
             </div>
         </div>
@@ -1381,7 +1434,6 @@ const AudioEngine = (() => {
             if (!AC) return null;
             ctx = new AC();
 
-            // SFX 마스터 컴프레서 & 리버브 버스 구축
             const comp = ctx.createDynamicsCompressor();
             comp.threshold.value = -14;
             comp.knee.value = 18;
@@ -1407,13 +1459,11 @@ const AudioEngine = (() => {
             reverbNode.connect(reverbTone);
             reverbTone.connect(comp);
 
-            // 화이트 노이즈 버퍼 (날카로운 메탈릭 클릭, 전기 스파크, 슬래시)
             const len = Math.floor(ctx.sampleRate * 1.6);
             whiteNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
             const wd = whiteNoiseBuf.getChannelData(0);
             for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1;
 
-            // 핑크 노이즈 버퍼 (스톤 마찰, 에어 후쉬, 화염 폭발, 묵직한 타격)
             pinkNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
             const pd = pinkNoiseBuf.getChannelData(0);
             let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
@@ -1449,7 +1499,6 @@ const AudioEngine = (() => {
         }
     }
 
-    // 묵직한 서브 베이스 임팩트 (옵션: 웨이브쉐이퍼 디스토션)
     function subPunch({ freq = 135, freqEnd = 34, dur = 0.2, vol = 0.32, delay = 0, drive = 'soft', wet = 0.12 }) {
         if (!sfxOn()) return;
         const c = getCtx();
@@ -1486,7 +1535,6 @@ const AudioEngine = (() => {
         osc.stop(t + dur + 0.03);
     }
 
-    // 필터드 화이트/핑크 노이즈 폴리 (클릭, 스톤 마찰, 에어 후쉬, 폭발)
     function foleyNoise({ pink = false, dur = 0.05, vol = 0.16, delay = 0, attack = 0.002, filterType = 'bandpass', freq = 3200, freqEnd = null, q = 2.0, drive = null, wet = 0 }) {
         if (!sfxOn()) return;
         const c = getCtx();
@@ -1525,7 +1573,6 @@ const AudioEngine = (() => {
         src.start(t, startOffset, dur + 0.03);
     }
 
-    // 비화성 메탈릭 FM 합성 (강철 / 청동 / 헥스텍 공명 - 1 : 1.414 : 2.76 비율)
     function metalFM({ freq = 420, ratio = 1.414, modIndex = 2.6, dur = 0.18, vol = 0.11, delay = 0, freqEnd = null, filterType = 'bandpass', filterFreq = 2200, q = 1.8, wet = 0.25 }) {
         if (!sfxOn()) return;
         const c = getCtx();
@@ -1571,7 +1618,6 @@ const AudioEngine = (() => {
         carrier.stop(t + dur + 0.03);
     }
 
-    // 묵직한 브라스/헥스텍 레이어 (저역 로어 및 승급 팡파르)
     function darkBrass({ freq = 146.83, freqEnd = null, dur = 0.45, vol = 0.12, delay = 0, filterFreq = 950, drive = 'soft', wet = 0.35 }) {
         if (!sfxOn()) return;
         const c = getCtx();
@@ -1614,7 +1660,6 @@ const AudioEngine = (() => {
     }
 
     const SFX = {
-        // 초정밀 드라이 10ms 메탈릭 틱 (정제된 UI 호버)
         hover() {
             const now = performance.now();
             if (now - lastHoverTime < 45) return;
@@ -1622,8 +1667,6 @@ const AudioEngine = (() => {
             foleyNoise({ pink: false, dur: 0.011, vol: 0.055, filterType: 'bandpass', freq: 4200, q: 4.5, wet: 0 });
             metalFM({ freq: 2450, ratio: 2.76, modIndex: 1.4, dur: 0.014, vol: 0.022, filterType: 'highpass', filterFreq: 2600, wet: 0 });
         },
-
-        // TFT 스타일 플레이 버튼 호버: 깊은 상승 에너지/에어 후쉬 + 저역 청동 공명
         playHover() {
             const now = performance.now();
             if (now - lastHoverTime < 110) return;
@@ -1632,15 +1675,12 @@ const AudioEngine = (() => {
             metalFM({ freq: 112, freqEnd: 168, ratio: 1.414, modIndex: 1.6, dur: 0.26, vol: 0.075, filterType: 'lowpass', filterFreq: 680, wet: 0.3 });
             foleyNoise({ pink: false, dur: 0.025, vol: 0.05, filterType: 'highpass', freq: 3600, wet: 0.1 });
         },
-
-        // LoL/TFT 헥스텍 '플레이' 버튼 전용 클릭음 (4레이어 정밀 합성)
         playClick() {
             if (!sfxOn()) return;
             const c = getCtx();
             if (!c) return;
             const t = c.currentTime;
 
-            // 1. 날카로운 메탈릭/메카니컬 래치 스냅 트랜지언트 (2.5kHz~7kHz 노이즈 + 22ms 1800Hz->320Hz 임펄스)
             foleyNoise({ pink: false, dur: 0.026, vol: 0.24, attack: 0.001, filterType: 'bandpass', freq: 4400, freqEnd: 6800, q: 0.9, wet: 0.14 });
             foleyNoise({ pink: false, dur: 0.018, vol: 0.18, attack: 0.001, filterType: 'highpass', freq: 2600, wet: 0.1 });
             const snapOsc = c.createOscillator();
@@ -1656,7 +1696,6 @@ const AudioEngine = (() => {
             snapOsc.start(t);
             snapOsc.stop(t + 0.03);
 
-            // 2. 묵직한 로우-미드 브라스 펀치 쓰드 (155Hz->52Hz 사인/트라이앵글 + 소프트 웨이브쉐이퍼, 160ms)
             subPunch({ freq: 155, freqEnd: 52, dur: 0.16, vol: 0.36, drive: 'soft', wet: 0.18 });
             const bodyOsc = c.createOscillator();
             const bodyShaper = c.createWaveShaper();
@@ -1680,35 +1719,24 @@ const AudioEngine = (() => {
             bodyOsc.start(t);
             bodyOsc.stop(t + 0.18);
 
-            // 3. 타이트한 에어리 메탈릭 헥스텍 쉬머 (4200Hz->5500Hz 밴드패스 노이즈, Q=4, 180ms)
             foleyNoise({ pink: false, dur: 0.18, vol: 0.14, attack: 0.006, filterType: 'bandpass', freq: 4200, freqEnd: 5500, q: 4.0, wet: 0.42 });
-
-            // 4. 차가운 크리스탈 스틸/헥스텍 차임 테일 (880Hz / 1046Hz / 1318Hz 비화성 FM -> 스테레오 리버브 450ms)
             metalFM({ freq: 880,  ratio: 1.414, modIndex: 2.3, dur: 0.44, vol: 0.095, delay: 0.008, filterType: 'bandpass', filterFreq: 2400, q: 1.8, wet: 0.62 });
             metalFM({ freq: 1046, ratio: 2.76,  modIndex: 1.9, dur: 0.46, vol: 0.072, delay: 0.016, filterType: 'highpass', filterFreq: 1900, q: 1.2, wet: 0.66 });
             metalFM({ freq: 1318, ratio: 1.414, modIndex: 1.6, dur: 0.48, vol: 0.062, delay: 0.024, filterType: 'highpass', filterFreq: 2200, q: 1.2, wet: 0.7 });
         },
-
-        // 묵직한 헥스텍 메카니컬 래치 클릭
         click() {
             foleyNoise({ pink: false, dur: 0.016, vol: 0.13, filterType: 'bandpass', freq: 3100, q: 2.2, wet: 0.05 });
             subPunch({ freq: 98, freqEnd: 46, dur: 0.065, vol: 0.18, drive: 'soft', wet: 0.05 });
             metalFM({ freq: 620, ratio: 1.414, modIndex: 2.0, dur: 0.055, vol: 0.05, filterType: 'bandpass', filterFreq: 1600, wet: 0.08 });
         },
-
-        // 낮고 둔탁한 메카니컬 릴리즈 (뒤로가기)
         back() {
             foleyNoise({ pink: true, dur: 0.09, vol: 0.12, filterType: 'bandpass', freq: 1450, freqEnd: 320, q: 1.6, wet: 0.1 });
             subPunch({ freq: 118, freqEnd: 44, dur: 0.085, vol: 0.16, drive: null, wet: 0.08 });
         },
-
-        // 금속 기어/아머 탭 전환
         tab() {
             foleyNoise({ pink: false, dur: 0.014, vol: 0.09, filterType: 'bandpass', freq: 3900, q: 3.0 });
             metalFM({ freq: 920, ratio: 2.76, modIndex: 1.8, dur: 0.045, vol: 0.05, filterType: 'bandpass', filterFreq: 2400, wet: 0.08 });
         },
-
-        // 모달 슬라이드 오픈/클로즈
         modalOpen() {
             foleyNoise({ pink: true, dur: 0.14, vol: 0.11, attack: 0.02, filterType: 'bandpass', freq: 520, freqEnd: 2200, q: 2.0, wet: 0.25 });
             metalFM({ freq: 480, ratio: 1.414, modIndex: 1.9, dur: 0.11, vol: 0.05, filterType: 'bandpass', filterFreq: 1800, wet: 0.22 });
@@ -1717,33 +1745,25 @@ const AudioEngine = (() => {
             foleyNoise({ pink: true, dur: 0.1, vol: 0.1, filterType: 'bandpass', freq: 1600, freqEnd: 360, q: 1.8, wet: 0.14 });
             subPunch({ freq: 105, freqEnd: 46, dur: 0.07, vol: 0.13, drive: null, wet: 0.08 });
         },
-
-        // 묵직한 석판/금속 플레이트 슬라이딩 & 잠금 (게임 모드 선택)
         selectMode(mode) {
-            const pitchMap = { normal: 1.0, ranked: 1.15, speed: 1.3, quiz: 1.08 };
+            const pitchMap = { normal: 1.0, ranked: 1.15, speed: 1.3, quiz: 1.08, pvp: 1.24 };
             const p = pitchMap[mode] || 1.0;
             foleyNoise({ pink: true, dur: 0.11, vol: 0.16, filterType: 'bandpass', freq: 650 * p, freqEnd: 1650 * p, q: 1.5, drive: 'soft', wet: 0.18 });
             subPunch({ freq: 122 * p, freqEnd: 40, dur: 0.13, vol: 0.26, delay: 0.02, drive: 'soft', wet: 0.16 });
             metalFM({ freq: 520 * p, ratio: 1.414, modIndex: 2.8, dur: 0.14, vol: 0.09, delay: 0.025, filterType: 'bandpass', filterFreq: 2100, wet: 0.28 });
             foleyNoise({ pink: false, dur: 0.018, vol: 0.13, delay: 0.028, filterType: 'highpass', freq: 3400, wet: 0.12 });
         },
-
-        // 정밀 아머/기어 장착 클릭
         equip() {
             subPunch({ freq: 125, freqEnd: 48, dur: 0.08, vol: 0.2, drive: 'soft', wet: 0.08 });
             foleyNoise({ pink: false, dur: 0.02, vol: 0.12, delay: 0.012, filterType: 'bandpass', freq: 4400, q: 2.8 });
             metalFM({ freq: 780, ratio: 2.76, modIndex: 2.4, dur: 0.11, vol: 0.085, delay: 0.015, filterType: 'bandpass', filterFreq: 2400, wet: 0.22 });
         },
-
-        // 무작위 선택 메탈릭 기어 캐스케이드
         randomize() {
             [520, 680, 860, 1120].forEach((f, i) => {
                 foleyNoise({ pink: false, dur: 0.014, vol: 0.08, delay: i * 0.042, filterType: 'bandpass', freq: 3600 + i * 400, q: 3 });
                 metalFM({ freq: f, ratio: 2.76, modIndex: 2.0, dur: 0.06, vol: 0.055, delay: i * 0.042, filterType: 'bandpass', filterFreq: 2400, wet: 0.15 });
             });
         },
-
-        // 거대한 시네마틱 헥스텍 락인 + 헤비 서브 붐 + 스틸 쉬머 ('게임 시작' 확장 변형)
         start() {
             this.playClick();
             foleyNoise({ pink: true, dur: 0.28, vol: 0.22, filterType: 'bandpass', freq: 460, freqEnd: 3600, q: 1.5, drive: 'soft', wet: 0.4 });
@@ -1751,7 +1771,6 @@ const AudioEngine = (() => {
             darkBrass({ freq: 146.83, dur: 0.48, vol: 0.14, delay: 0.02, filterFreq: 1200, drive: 'soft', wet: 0.48 });
             metalFM({ freq: 1760, ratio: 2.76, modIndex: 1.8, dur: 0.54, vol: 0.055, delay: 0.035, filterType: 'highpass', filterFreq: 2400, wet: 0.72 });
         },
-
         pause() {
             subPunch({ freq: 115, freqEnd: 42, dur: 0.11, vol: 0.2, drive: null, wet: 0.15 });
             foleyNoise({ pink: true, dur: 0.09, vol: 0.11, filterType: 'lowpass', freq: 1200, freqEnd: 280, wet: 0.15 });
@@ -1760,34 +1779,25 @@ const AudioEngine = (() => {
             foleyNoise({ pink: true, dur: 0.09, vol: 0.11, filterType: 'bandpass', freq: 420, freqEnd: 1850, wet: 0.18 });
             metalFM({ freq: 640, ratio: 1.414, modIndex: 1.8, dur: 0.09, vol: 0.06, filterType: 'bandpass', filterFreq: 2100, wet: 0.2 });
         },
-
-        // 기계식 키보드 스위치 느낌의 드라이·택타일 클릭 (음정 삐소리 제로!)
         move() {
             foleyNoise({ pink: false, dur: 0.012, vol: 0.11, filterType: 'bandpass', freq: 3800, q: 2.4, wet: 0 });
             subPunch({ freq: 155, freqEnd: 68, dur: 0.018, vol: 0.09, drive: null, wet: 0 });
         },
-
-        // 날카로운 메탈릭 래칫/기어 스냅 (블록 회전)
         rotate() {
             foleyNoise({ pink: false, dur: 0.014, vol: 0.12, filterType: 'bandpass', freq: 4600, q: 3.2, wet: 0.04 });
             foleyNoise({ pink: false, dur: 0.018, vol: 0.09, delay: 0.014, filterType: 'bandpass', freq: 2900, q: 2.4, wet: 0.05 });
             metalFM({ freq: 860, freqEnd: 1180, ratio: 2.76, modIndex: 2.2, dur: 0.045, vol: 0.06, filterType: 'highpass', filterFreq: 1600, wet: 0.08 });
         },
-
-        // 묵직하고 짧은 저역 덤프 (소프트 드롭)
         softDrop() {
             foleyNoise({ pink: false, dur: 0.011, vol: 0.12, filterType: 'bandpass', freq: 2800, q: 2.8, wet: 0 });
             subPunch({ freq: 135, freqEnd: 58, dur: 0.032, vol: 0.15, drive: null, wet: 0 });
         },
-
-        // 블록 안착 시 묵직한 메카니컬 쓰드 + 1800Hz 메탈릭 래치 클릭
         lock() {
             if (!sfxOn()) return;
             const c = getCtx();
             if (!c) return;
             const t = c.currentTime;
 
-            // 1. 190Hz -> 55Hz 펀치감 있는 로우-미드 바디 (소프트 웨이브쉐이퍼 새추레이션)
             subPunch({ freq: 190, freqEnd: 55, dur: 0.11, vol: 0.36, drive: 'soft', wet: 0.1 });
             const bodyOsc = c.createOscillator();
             const bodyShaper = c.createWaveShaper();
@@ -1810,134 +1820,110 @@ const AudioEngine = (() => {
             bodyOsc.start(t);
             bodyOsc.stop(t + 0.115);
 
-            // 2. 선명한 1800Hz 쇼트 메탈릭 래치 클릭
             metalFM({ freq: 1800, freqEnd: 1120, ratio: 2.76, modIndex: 1.9, dur: 0.038, vol: 0.12, filterType: 'bandpass', filterFreq: 2100, q: 2.2, wet: 0.12 });
-
-            // 3. 짧고 단단한 필터드 노이즈 임팩트
             foleyNoise({ pink: true, dur: 0.042, vol: 0.18, filterType: 'bandpass', freq: 1450, freqEnd: 480, q: 1.3, drive: 'soft', wet: 0.08 });
         },
-
-        // 헤비 헥스텍 슬램 (하드 드롭): 135Hz -> 32Hz 디스토션 서브 + 2.4kHz 메탈릭 스냅 + 크랙 노이즈
         hardDrop() {
             subPunch({ freq: 135, freqEnd: 32, dur: 0.22, vol: 0.46, drive: 'hard', wet: 0.22 });
             metalFM({ freq: 2400, freqEnd: 980, ratio: 2.76, modIndex: 2.5, dur: 0.055, vol: 0.14, filterType: 'highpass', filterFreq: 1800, wet: 0.18 });
             foleyNoise({ pink: false, dur: 0.045, vol: 0.26, filterType: 'bandpass', freq: 2400, freqEnd: 620, q: 1.2, drive: 'soft', wet: 0.2 });
             foleyNoise({ pink: true, dur: 0.11, vol: 0.2, filterType: 'lowpass', freq: 950, freqEnd: 150, wet: 0.16 });
         },
-
-        // 날카로운 메탈릭 홀스터 후쉬 + 락 클릭 (홀드)
         hold() {
             foleyNoise({ pink: true, dur: 0.095, vol: 0.13, filterType: 'bandpass', freq: 720, freqEnd: 2800, q: 2.4, wet: 0.14 });
             metalFM({ freq: 690, ratio: 1.414, modIndex: 2.3, dur: 0.085, vol: 0.075, delay: 0.035, filterType: 'bandpass', filterFreq: 2300, wet: 0.18 });
             foleyNoise({ pink: false, dur: 0.015, vol: 0.1, delay: 0.038, filterType: 'highpass', freq: 3800 });
         },
-
-        // 5종 펑펑 효과 전용 시네마틱 임팩트 (줄 수에 따라 무게감 확장)
         boom(boomId, cnt = 1) {
             const mult = 1 + (Math.min(4, Math.max(1, cnt)) - 1) * 0.16;
             if (boomId === 'neon') {
-                // 네온 폭발: 고전압 플라즈마 크래클 + 급강하 전기 재프 + 서브 펀치
                 subPunch({ freq: 155, freqEnd: 36, dur: 0.24, vol: 0.34 * mult, drive: 'hard', wet: 0.25 });
                 foleyNoise({ pink: false, dur: 0.19, vol: 0.22, filterType: 'bandpass', freq: 4800, freqEnd: 950, q: 1.4, drive: 'hard', wet: 0.32 });
                 metalFM({ freq: 1050, freqEnd: 78, ratio: 2.76, modIndex: 4.5, dur: 0.18, vol: 0.13, filterType: 'bandpass', filterFreq: 2800, wet: 0.35 });
-                if (cnt >= 2) {
-                    foleyNoise({ pink: false, dur: 0.12, vol: 0.18, delay: 0.07, filterType: 'highpass', freq: 3600, drive: 'hard', wet: 0.38 });
-                }
+                if (cnt >= 2) foleyNoise({ pink: false, dur: 0.12, vol: 0.18, delay: 0.07, filterType: 'highpass', freq: 3600, drive: 'hard', wet: 0.38 });
             } else if (boomId === 'fire') {
-                // 화염 폭풍: 깊은 폭발성 파이어볼 로어 + 헤비 서브 충격파
                 subPunch({ freq: 118, freqEnd: 26, dur: 0.38, vol: 0.42 * mult, drive: 'hard', wet: 0.38 });
                 foleyNoise({ pink: true, dur: 0.42, vol: 0.28 * mult, attack: 0.008, filterType: 'bandpass', freq: 1550, freqEnd: 170, q: 0.9, drive: 'hard', wet: 0.45 });
                 foleyNoise({ pink: false, dur: 0.24, vol: 0.14, delay: 0.04, filterType: 'bandpass', freq: 2600, freqEnd: 600, q: 1.2, wet: 0.32 });
                 darkBrass({ freq: 88, freqEnd: 52, dur: 0.34, vol: 0.14, filterFreq: 680, drive: 'hard', wet: 0.35 });
             } else if (boomId === 'galaxy') {
-                // 은하수 별빛: 중력장 내파 + 깊은 울림의 어두운 메탈릭 섀터
                 foleyNoise({ pink: true, dur: 0.22, vol: 0.17, attack: 0.09, filterType: 'bandpass', freq: 260, freqEnd: 2400, q: 2.5, wet: 0.55 });
                 subPunch({ freq: 94, freqEnd: 24, dur: 0.42, vol: 0.36 * mult, delay: 0.04, drive: 'soft', wet: 0.48 });
                 metalFM({ freq: 540, freqEnd: 380, ratio: 1.414, modIndex: 3.4, dur: 0.48, vol: 0.11, delay: 0.05, filterType: 'bandpass', filterFreq: 1900, wet: 0.68 });
                 metalFM({ freq: 1280, ratio: 2.76, modIndex: 2.2, dur: 0.42, vol: 0.07, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.72 });
             } else if (boomId === 'mythic_dragon') {
-                // 신화 용의 숨결: 보스급 시네마틱 임팩트 + 로우 브라스 포효 + 화염 테일
                 subPunch({ freq: 145, freqEnd: 24, dur: 0.52, vol: 0.46 * mult, drive: 'hard', wet: 0.48 });
                 darkBrass({ freq: 98, freqEnd: 62, dur: 0.54, vol: 0.2, delay: 0.01, filterFreq: 1050, drive: 'hard', wet: 0.55 });
                 darkBrass({ freq: 146.83, freqEnd: 110, dur: 0.46, vol: 0.13, delay: 0.03, filterFreq: 1350, drive: 'soft', wet: 0.55 });
                 foleyNoise({ pink: true, dur: 0.48, vol: 0.26, delay: 0.02, filterType: 'bandpass', freq: 2100, freqEnd: 220, q: 1.1, drive: 'hard', wet: 0.55 });
                 metalFM({ freq: 415, ratio: 1.414, modIndex: 3.8, dur: 0.58, vol: 0.11, delay: 0.03, filterType: 'bandpass', filterFreq: 2100, wet: 0.65 });
             } else {
-                // 기본 황금빛 섬광: 날카로운 크리스탈/강철 파쇄 + 딥 서브 임팩트 + 청동 링
                 subPunch({ freq: 128, freqEnd: 34, dur: 0.26, vol: 0.34 * mult, drive: 'soft', wet: 0.28 });
                 foleyNoise({ pink: false, dur: 0.14, vol: 0.18, filterType: 'highpass', freq: 2900, wet: 0.35 });
                 metalFM({ freq: 680, ratio: 1.414, modIndex: 3.0, dur: 0.32, vol: 0.11, filterType: 'bandpass', filterFreq: 2400, wet: 0.45 });
                 metalFM({ freq: 1320, ratio: 2.76, modIndex: 2.2, dur: 0.28, vol: 0.075, delay: 0.025, filterType: 'highpass', filterFreq: 2200, wet: 0.5 });
             }
         },
-
-        // 아이템 1 (줄 삭제): 에너지 카타나 슬래시 + 콜드 스틸 링
+        // PvP 공격 발사음 (날카로운 헥스텍 펄스 샷)
+        attack() {
+            foleyNoise({ pink: false, dur: 0.14, vol: 0.19, filterType: 'bandpass', freq: 1400, freqEnd: 5200, q: 1.8, wet: 0.35 });
+            metalFM({ freq: 720, freqEnd: 1580, ratio: 1.414, modIndex: 2.8, dur: 0.18, vol: 0.11, filterType: 'highpass', filterFreq: 1200, wet: 0.4 });
+            subPunch({ freq: 150, freqEnd: 46, dur: 0.14, vol: 0.24, drive: 'soft', wet: 0.18 });
+        },
+        // PvP 방해 줄 수신 경고음 (긴장감 있는 저역 얼럿)
+        garbageIn() {
+            subPunch({ freq: 112, freqEnd: 36, dur: 0.24, vol: 0.32, drive: 'hard', wet: 0.24 });
+            darkBrass({ freq: 130, freqEnd: 88, dur: 0.22, vol: 0.13, filterFreq: 860, drive: 'hard', wet: 0.28 });
+            foleyNoise({ pink: true, dur: 0.14, vol: 0.18, filterType: 'bandpass', freq: 1600, freqEnd: 420, q: 1.4, wet: 0.2 });
+        },
         itemClear() {
             foleyNoise({ pink: false, dur: 0.22, vol: 0.22, attack: 0.004, filterType: 'highpass', freq: 1200, freqEnd: 7600, q: 1.4, wet: 0.42 });
             metalFM({ freq: 1420, freqEnd: 980, ratio: 2.76, modIndex: 3.4, dur: 0.34, vol: 0.12, delay: 0.015, filterType: 'highpass', filterFreq: 1800, wet: 0.52 });
             subPunch({ freq: 130, freqEnd: 38, dur: 0.18, vol: 0.24, drive: 'soft', wet: 0.22 });
         },
-
-        // 아이템 2 (막대 소환): 헤비 모루/궤도 낙하 + 강철 모루 공명
         itemSummon() {
             subPunch({ freq: 162, freqEnd: 29, dur: 0.32, vol: 0.4, drive: 'hard', wet: 0.32 });
             foleyNoise({ pink: true, dur: 0.12, vol: 0.2, filterType: 'bandpass', freq: 1500, freqEnd: 360, drive: 'soft', wet: 0.25 });
             metalFM({ freq: 580, ratio: 1.414, modIndex: 3.6, dur: 0.48, vol: 0.13, delay: 0.01, filterType: 'bandpass', filterFreq: 2200, wet: 0.55 });
             metalFM({ freq: 1160, ratio: 2.76, modIndex: 2.4, dur: 0.4, vol: 0.08, delay: 0.02, filterType: 'highpass', filterFreq: 1900, wet: 0.58 });
         },
-
-        // 아이템 3 (속도 늦춤): 깊은 시네마틱 타임-다일레이션 베이스 드롭 + 필터드 후쉬
         itemSlow() {
             subPunch({ freq: 118, freqEnd: 26, dur: 0.58, vol: 0.38, drive: 'soft', wet: 0.45 });
             foleyNoise({ pink: true, dur: 0.52, vol: 0.19, attack: 0.03, filterType: 'lowpass', freq: 2400, freqEnd: 160, q: 2.2, wet: 0.45 });
             darkBrass({ freq: 165, freqEnd: 55, dur: 0.54, vol: 0.12, filterFreq: 950, drive: 'soft', wet: 0.42 });
         },
-
-        // 퀴즈 등장: 날카로운 메탈릭 소나/얼럿 핑 + 리버브
         quizOpen() {
             foleyNoise({ pink: false, dur: 0.016, vol: 0.12, filterType: 'highpass', freq: 3800, wet: 0.2 });
             metalFM({ freq: 1180, ratio: 1.414, modIndex: 2.2, dur: 0.55, vol: 0.11, filterType: 'bandpass', filterFreq: 2300, q: 2.5, wet: 0.62 });
             subPunch({ freq: 95, freqEnd: 46, dur: 0.18, vol: 0.16, drive: null, wet: 0.25 });
         },
-
-        // 퀴즈 정답: 중후한 청동/헥스텍 확인 화음 + 차가운 강철 쉬머 (귀여움 제로!)
         correct() {
             subPunch({ freq: 110, freqEnd: 44, dur: 0.22, vol: 0.22, drive: 'soft', wet: 0.25 });
             darkBrass({ freq: 220, dur: 0.42, vol: 0.13, filterFreq: 1250, drive: null, wet: 0.45 });
             darkBrass({ freq: 329.63, dur: 0.46, vol: 0.11, delay: 0.05, filterFreq: 1600, drive: null, wet: 0.48 });
             metalFM({ freq: 880, ratio: 1.414, modIndex: 1.8, dur: 0.38, vol: 0.08, delay: 0.07, filterType: 'highpass', filterFreq: 1700, wet: 0.55 });
         },
-
-        // 퀴즈 오답: 거친 무쇠 충돌음 + 디스토션 저역 버저 덤프
         wrong() {
             subPunch({ freq: 128, freqEnd: 48, dur: 0.28, vol: 0.32, drive: 'hard', wet: 0.22 });
             metalFM({ freq: 245, freqEnd: 175, ratio: 1.58, modIndex: 4.2, dur: 0.32, vol: 0.14, filterType: 'bandpass', filterFreq: 1250, wet: 0.35 });
             darkBrass({ freq: 108, freqEnd: 74, dur: 0.3, vol: 0.16, delay: 0.04, filterFreq: 720, drive: 'hard', wet: 0.25 });
         },
-
-        // 인게임 전술 상점 구매: 묵직한 금속 코인 클링크 + 래치
         buy() {
             foleyNoise({ pink: false, dur: 0.018, vol: 0.12, filterType: 'bandpass', freq: 4200, q: 2.5 });
             metalFM({ freq: 1320, ratio: 1.414, modIndex: 2.4, dur: 0.16, vol: 0.095, filterType: 'highpass', filterFreq: 1800, wet: 0.3 });
             metalFM({ freq: 1760, ratio: 2.76, modIndex: 1.8, dur: 0.22, vol: 0.075, delay: 0.055, filterType: 'highpass', filterFreq: 2100, wet: 0.38 });
         },
-
-        // 보상 수령: 헥스텍 볼트 언락 + 청동 쉬머
         claim() {
             subPunch({ freq: 118, freqEnd: 42, dur: 0.24, vol: 0.24, drive: 'soft', wet: 0.28 });
             darkBrass({ freq: 293.66, dur: 0.42, vol: 0.12, filterFreq: 1450, drive: null, wet: 0.45 });
             metalFM({ freq: 880, ratio: 1.414, modIndex: 2.1, dur: 0.44, vol: 0.09, delay: 0.04, filterType: 'bandpass', filterFreq: 2400, wet: 0.55 });
         },
-
-        // 레벨업: 시네마틱 메탈릭 스웰 + 서브 펀치
         levelUp() {
             subPunch({ freq: 130, freqEnd: 36, dur: 0.3, vol: 0.28, drive: 'soft', wet: 0.35 });
             darkBrass({ freq: 220, dur: 0.44, vol: 0.13, filterFreq: 1400, drive: 'soft', wet: 0.45 });
             darkBrass({ freq: 329.63, dur: 0.48, vol: 0.12, delay: 0.06, filterFreq: 1850, drive: null, wet: 0.5 });
             metalFM({ freq: 1100, ratio: 2.76, modIndex: 2.0, dur: 0.45, vol: 0.075, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.58 });
         },
-
-        // 티어 승급: 에픽 시네마틱 메탈릭 팡파르 임팩트 + 딥 서브 스웰
         rankUp() {
             subPunch({ freq: 142, freqEnd: 28, dur: 0.62, vol: 0.42, drive: 'hard', wet: 0.48 });
             foleyNoise({ pink: true, dur: 0.32, vol: 0.18, filterType: 'bandpass', freq: 500, freqEnd: 3400, q: 1.4, wet: 0.48 });
@@ -1946,8 +1932,6 @@ const AudioEngine = (() => {
             darkBrass({ freq: 293.66, dur: 0.76, vol: 0.14, delay: 0.12, filterFreq: 2100, drive: null, wet: 0.62 });
             metalFM({ freq: 880, ratio: 1.414, modIndex: 2.6, dur: 0.75, vol: 0.1, delay: 0.12, filterType: 'bandpass', filterFreq: 2600, wet: 0.68 });
         },
-
-        // 게임 오버: 딥 파워다운 서브 드롭 + 다크 메탈릭 징 리버브 테일
         gameOver() {
             subPunch({ freq: 122, freqEnd: 23, dur: 0.68, vol: 0.4, drive: 'hard', wet: 0.5 });
             metalFM({ freq: 196, freqEnd: 138, ratio: 1.414, modIndex: 3.8, dur: 1.15, vol: 0.14, delay: 0.02, filterType: 'lowpass', filterFreq: 1350, wet: 0.72 });
@@ -1956,10 +1940,6 @@ const AudioEngine = (() => {
         }
     };
 
-    /* =========================================================
-       클래식 테트리스 테마 A (Korobeiniki, yAEEdFyr7OQ 충실 재현)
-       로비 ↔ 인게임 끊김 없는 단일 시퀀서 + 씬별 필터/템포 연동
-    ========================================================= */
     const BGM = (() => {
         const NOTE_FREQ = {
             'E2': 82.41, 'G#2': 103.83, 'A2': 110.00, 'B2': 123.47, 'C3': 130.81, 'D3': 146.83, 'E3': 164.81, 'G#3': 207.65, 'A3': 220.00,
@@ -1968,7 +1948,6 @@ const AudioEngine = (() => {
             'C5': 523.25, 'D5': 587.33, 'E5': 659.25, 'F5': 698.46, 'G5': 783.99, 'G#5': 830.61, 'A5': 880.00
         };
 
-        // 8분음표 그리드 (마디당 8스텝): 문자열=발음, 0=지속(타이), -1=쉼표
         const SEC_A_LEAD = [
             'E5',0, 'B4','C5', 'D5',0, 'C5','B4',
             'A4',0, 'A4','C5', 'E5',0, 'D5','C5',
@@ -1989,7 +1968,6 @@ const AudioEngine = (() => {
             'C5',0, 'E5',0, 'A5',0,0,0,
             'G#5',0,0,0,0,0, -1,0
         ];
-
         const SEC_A_HARM = [
             'B4',0, 'G#4','A4', 'B4',0, 'A4','G#4',
             'E4',0, 'E4','A4', 'C5',0, 'B4','A4',
@@ -2010,7 +1988,6 @@ const AudioEngine = (() => {
             'A4',0, 'C5',0, 'E5',0,0,0,
             'E5',0,0,0,0,0, -1,0
         ];
-
         const SEC_A_BASS = [
             'E2','E3','E2','E3','E2','E3','E2','E3',
             'A2','A3','A2','A3','A2','A3','A2','A3',
@@ -2032,13 +2009,11 @@ const AudioEngine = (() => {
             'G#2','E3','G#2','E3','E2','G#2','B2','E3'
         ];
 
-        // 풀 구성: A + A + B (24마디 = 192스텝)
         const LEAD = [...SEC_A_LEAD, ...SEC_A_LEAD, ...SEC_B_LEAD];
         const HARM = [...SEC_A_HARM, ...SEC_A_HARM, ...SEC_B_HARM];
         const BASS = [...SEC_A_BASS, ...SEC_A_BASS, ...SEC_B_BASS];
         const TOTAL_STEPS = LEAD.length;
 
-        // 엄격한 싱글톤 스케줄러 상태 (중복 재생 및 겹침 원천 차단)
         const UNIFIED_BGM_GAIN = 0.17;
         const UNIFIED_BGM_FILTER_FREQ = 9000;
         let bgmTimer = null;
@@ -2080,9 +2055,9 @@ const AudioEngine = (() => {
         }
 
         function getStepSec() {
-            // 기본 144 BPM (8분음표 = 0.208초), 스피드 러시에서는 ~166 BPM으로 가속
-            if (currentScene === 'game' && typeof activeMatchMode !== 'undefined' && activeMatchMode === 'speed') {
-                return 0.180;
+            if (currentScene === 'game' && typeof activeMatchMode !== 'undefined') {
+                if (activeMatchMode === 'speed') return 0.180;
+                if (activeMatchMode === 'pvp') return 0.194;
             }
             return 0.208;
         }
@@ -2177,7 +2152,6 @@ const AudioEngine = (() => {
             const c = getCtx();
             if (!c) return;
 
-            // 이미 싱글톤 BGM이 동작 중이면 새 타이머를 만들지 않고 필터/템포만 부드럽게 갱신
             if (bgmPlaying === true && bgmTimer !== null) {
                 updateSceneTone();
                 return;
@@ -2196,7 +2170,6 @@ const AudioEngine = (() => {
                 if (!bgmOn()) { stop(); return; }
                 if (!ctx || ctx.state !== 'running' || !bgmFilter) return;
 
-                // 탭 전환·일시정지 복귀 시 밀린 노트가 한꺼번에 겹쳐 터지는 현상 방지
                 if (nextNoteTime < ctx.currentTime - 0.1) {
                     nextNoteTime = ctx.currentTime + 0.05;
                 }
@@ -2273,6 +2246,7 @@ function createTierWingSvg(tier, size = 24) {
 const GAME_MODES = {
     normal: { id: 'normal', label: '일반', title: '⚔️ 일반 게임', desc: '티어 부담 없이 45초마다 완만하게 가속되며 배틀패스 XP와 일일 미션을 편하게 진행합니다.', boostMs: 45000, quizLines: 3 },
     ranked: { id: 'ranked', label: '랭크', title: '🏆 랭크 게임', desc: '점수에 따라 LP와 10단계 티어(아이언→챌린저)가 상승하며 TOP 5 순위표에 기록됩니다.', boostMs: 30000, quizLines: 3 },
+    pvp:    { id: 'pvp',    label: 'PvP',  title: '🥊 1:1 PvP 방 코드 대전', desc: '방 코드를 생성해 친구와 실시간 1:1 대결! 2줄 이상 제거 및 과학 퀴즈 정답으로 상대에게 방해 줄을 공격하세요.', boostMs: 32000, quizLines: 4 },
     speed:  { id: 'speed',  label: '스피드', title: '⚡ 스피드 러시', desc: '18초마다 빠르게 가속되는 고난도 모드! 종료 시 배틀패스 XP 보너스가 1.5배 지급됩니다.', boostMs: 18000, quizLines: 4 },
     quiz:   { id: 'quiz',   label: '퀴즈', title: '🔬 퀴즈 챌린지', desc: '2줄마다 과학 퀴즈가 출제되며 정답 시 매치 코인 보상이 대폭 증가합니다.', boostMs: 38000, quizLines: 2 }
 };
@@ -2342,6 +2316,8 @@ const DEFAULT_STATE = {
     totalLines: 0,
     quizTotal: 0,
     quizCorrect: 0,
+    pvpWins: 0,
+    pvpLosses: 0,
     rankedScores: [],
     normalScores: [],
     purchaseHistory: [],
@@ -2384,7 +2360,6 @@ let clientState = loadClientState();
 function saveClientState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clientState)); } catch {}
 }
-
 function getBattlePassLevel() { return Math.floor(clientState.passXp / 100) + 1; }
 
 /* =========================================================
@@ -2411,8 +2386,7 @@ function initLobbyBg() {
     c.height = window.innerHeight;
 
     lobbyStars = Array.from({ length: 95 }, () => ({
-        x: Math.random(),
-        y: Math.random(),
+        x: Math.random(), y: Math.random(),
         r: Math.random() * 1.7 + 0.4,
         a: Math.random() * Math.PI * 2,
         s: Math.random() * 0.02 + 0.008
@@ -2421,8 +2395,7 @@ function initLobbyBg() {
     lobbyTetrominos = Array.from({ length: 16 }, () => {
         const shape = BG_TETRO_SHAPES[Math.floor(Math.random() * BG_TETRO_SHAPES.length)];
         return {
-            x: Math.random() * c.width,
-            y: Math.random() * c.height,
+            x: Math.random() * c.width, y: Math.random() * c.height,
             size: 11 + Math.random() * 12,
             vy: 0.22 + Math.random() * 0.45,
             rot: Math.random() * Math.PI * 2,
@@ -2444,7 +2417,6 @@ function drawLobbyBg() {
     const w = c.width, h = c.height;
     lobbyTime += 0.012;
 
-    // 1. 깊은 코스믹 네이비-인디고 배경
     const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
     bgGrad.addColorStop(0, '#1a2552');
     bgGrad.addColorStop(0.45, '#0e1530');
@@ -2452,7 +2424,6 @@ function drawLobbyBg() {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. 은은한 시안·바이올렛 성운 글로우
     const neb1 = ctx.createRadialGradient(w * 0.22, h * 0.28, 10, w * 0.22, h * 0.28, w * 0.36);
     neb1.addColorStop(0, 'rgba(99, 102, 241, 0.16)');
     neb1.addColorStop(1, 'transparent');
@@ -2465,7 +2436,6 @@ function drawLobbyBg() {
     ctx.fillStyle = neb2;
     ctx.fillRect(0, 0, w, h);
 
-    // 3. 반짝이는 별빛
     lobbyStars.forEach(st => {
         st.a += st.s;
         const alpha = 0.2 + 0.7 * Math.abs(Math.sin(st.a));
@@ -2475,14 +2445,10 @@ function drawLobbyBg() {
         ctx.fill();
     });
 
-    // 4. 천천히 떠오르는 빛나는 테트로미노 파티클
     lobbyTetrominos.forEach(item => {
         item.y -= item.vy;
         item.rot += item.vrot;
-        if (item.y < -90) {
-            item.y = h + 70;
-            item.x = Math.random() * w;
-        }
+        if (item.y < -90) { item.y = h + 70; item.x = Math.random() * w; }
         ctx.save();
         ctx.translate(item.x, item.y);
         ctx.rotate(item.rot);
@@ -2512,7 +2478,7 @@ function showToast(msg) {
     el.innerText = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
 function switchToScreen(screenId) {
@@ -2533,12 +2499,8 @@ function switchToScreen(screenId) {
 function updateSoundButtons() {
     const sfxIcon = clientState.settings.sound ? '🔊' : '🔇';
     const bgmIcon = clientState.settings.bgm ? '🎵' : '🔇';
-    ['lobby-sound-btn', 'mode-sound-btn'].forEach(id => {
-        const el = document.getElementById(id); if (el) el.innerText = sfxIcon;
-    });
-    ['lobby-bgm-btn', 'mode-bgm-btn'].forEach(id => {
-        const el = document.getElementById(id); if (el) el.innerText = bgmIcon;
-    });
+    const sb = document.getElementById('lobby-sound-btn'); if (sb) sb.innerText = sfxIcon;
+    const bb = document.getElementById('lobby-bgm-btn'); if (bb) bb.innerText = bgmIcon;
 }
 
 function toggleSound() {
@@ -2569,7 +2531,6 @@ function updateLobbyUI() {
     document.getElementById('lobby-tier-emblem').innerHTML = createTierWingSvg(tier, 24);
     document.getElementById('lobby-tier-text').innerText = `${tier.name} · ${clientState.rankedLp} LP`;
 
-    // 배틀패스 8칸 진행도
     const bpLv = getBattlePassLevel();
     const xpMod = clientState.passXp % 100;
     const filledSegs = Math.floor((xpMod / 100) * 8);
@@ -2581,7 +2542,6 @@ function updateLobbyUI() {
     const claimableCnt = BATTLEPASS_REWARDS.filter(r => bpLv >= r.level && !clientState.claimedPassLevels.includes(r.level)).length;
     document.getElementById('lobby-bp-claimable').innerText = claimableCnt > 0 ? `보상 ${claimableCnt}개!` : '';
 
-    // 일일 미션 알림 점
     const m = clientState.dailyMission;
     const hasMissionReward = (m.linesToday >= 5 && !m.claimedLines) || (m.quizCorrectToday >= 2 && !m.claimedQuiz);
     document.getElementById('mission-notif-dot').classList.toggle('show', hasMissionReward);
@@ -2589,7 +2549,6 @@ function updateLobbyUI() {
     updateSoundButtons();
 }
 
-// 최초 접속 닉네임 모달
 let tempWelcomeAvatar = '🧩';
 function openWelcomeModalIfNeeded() {
     if (clientState.nickname && clientState.nickname.trim().length >= 2) return;
@@ -2649,16 +2608,15 @@ function updateModeSelectUI() {
     const m = GAME_MODES[mode] || GAME_MODES.ranked;
     const titleEl = document.getElementById('mode-detail-title');
     const descEl = document.getElementById('mode-detail-desc');
+    const btnLbl = document.getElementById('mode-launch-label');
     if (titleEl) titleEl.innerText = m.title;
     if (descEl) descEl.innerText = m.desc;
+    if (btnLbl) btnLbl.innerText = mode === 'pvp' ? '방 입장' : '게임 시작';
 }
 
 /* =========================================================
-   [SECTION 5] 치장품 장착 헬퍼
+   [SECTION 5 & 6] 개인 설정 (6슬롯 로드아웃 & 옵션 모달)
 ========================================================= */
-function isCosmeticOwned(kind, id) {
-    return true;
-}
 function isCosmeticEquipped(kind, id) {
     if (kind === 'skin') return clientState.equippedSkin === id;
     if (kind === 'boom') return clientState.equippedBoom === id;
@@ -2677,10 +2635,6 @@ function equipCosmeticItem(kind, id) {
     if (document.getElementById('loadout-screen').classList.contains('active')) renderLoadoutScreen();
     updateLobbyUI();
 }
-
-/* =========================================================
-   [SECTION 6] 개인 설정 (6슬롯 로드아웃 & 옵션 모달)
-========================================================= */
 function openLoadoutScreen() {
     SFX.modalOpen();
     switchToScreen('loadout-screen');
@@ -2716,7 +2670,6 @@ function randomizeLoadout() {
     updateLobbyUI();
     showToast('🎲 보유 중인 치장품을 무작위로 장착했습니다!');
 }
-
 function toggleSetting(key) {
     clientState.settings[key] = !clientState.settings[key];
     saveClientState();
@@ -2818,7 +2771,7 @@ function renderClientModal() {
     if (currentModalType === 'battlepass') {
         const lv = getBattlePassLevel();
         titleEl.innerText = `⚡ 시즌 배틀패스 (현재 ${lv}레벨)`;
-        bodyEl.innerHTML = `<p style="font-size:12px; color:#94a3b8; margin-top:0;">줄 제거 및 과학 퀴즈 정답으로 XP를 모아 보상을 수령하세요!</p>` +
+        bodyEl.innerHTML = `<p style="font-size:12px; color:#94a3b8; margin-top:0;">줄 제거, PvP 승리 및 과학 퀴즈 정답으로 XP를 모아 보상을 수령하세요!</p>` +
             BATTLEPASS_REWARDS.map(r => {
                 const claimed = clientState.claimedPassLevels.includes(r.level);
                 const ready = lv >= r.level && !claimed;
@@ -2836,7 +2789,10 @@ function renderClientModal() {
             <div class="c-row">
                 <div style="display:flex; align-items:center; gap:10px;">
                     ${createTierWingSvg(curTier, 38)}
-                    <div class="c-row-info"><b>${clientState.nickname || '플레이어'} · ${curTier.name}</b><span>누적 ${clientState.rankedLp} LP · 과학 퀴즈 정답률 ${acc}% (${clientState.quizCorrect}/${clientState.quizTotal})</span></div>
+                    <div class="c-row-info">
+                        <b>${clientState.nickname || '플레이어'} · ${curTier.name}</b>
+                        <span>누적 ${clientState.rankedLp} LP · PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 ${acc}%</span>
+                    </div>
                 </div>
             </div>
             <label class="setting-label" style="margin-top:10px;">🏆 랭크 TOP 5 기록</label>
@@ -2863,11 +2819,11 @@ function renderClientModal() {
             </div>
         `;
     } else if (currentModalType === 'patchnotes') {
-        titleEl.innerText = '📜 패치 노트 2.5';
+        titleEl.innerText = '📜 패치 노트 2.6';
         bodyEl.innerHTML = `
             <div class="c-row"><div class="c-row-info">
-                <b>🚀 v2.5 · 로비 불필요 재화 정리 &amp; 칭호/XP 보상 개편</b>
-                <span>• 로비 상단바의 미사용 재화 표시를 완전히 제거해 깔끔하게 정리했습니다.<br>• 배틀패스와 일일 퀴즈 미션 보상을 <b>배틀패스 XP 및 전용 칭호</b>로 개편했습니다.<br>• 인게임 매치 코인(🪙)과 전술 상점(🏪)은 기존과 동일하게 매 판 활용할 수 있습니다.</span>
+                <b>🥊 v2.6 · 실시간 1:1 PvP 방 코드 대전 업데이트</b>
+                <span>• 모드 선택에 <b>1:1 PvP 대전</b>이 추가되었습니다.<br>• 6자리 방 코드를 생성·공유하여 친구와 실시간 보드 동기화 대전을 즐길 수 있습니다.<br>• 2줄 이상 제거 또는 과학 퀴즈 정답 시 상대에게 방해 줄 공격 및 상쇄 시스템이 적용됩니다.<br>• 혼자서도 대전을 체험할 수 있는 <b>AI 봇 연습 대전</b>을 지원합니다.</span>
             </div></div>
         `;
     }
@@ -2889,6 +2845,7 @@ function claimBattlePass(lv) {
     updateLobbyUI();
     renderClientModal();
 }
+
 function claimMission(type) {
     const m = clientState.dailyMission;
     if (type === 'lines' && m.linesToday >= 5 && !m.claimedLines) {
@@ -2900,19 +2857,611 @@ function claimMission(type) {
     updateLobbyUI();
     renderClientModal();
 }
-function claimMission(type) {
-    const m = clientState.dailyMission;
-    if (type === 'lines' && m.linesToday >= 5 && !m.claimedLines) { m.claimedLines = true; clientState.lobbyCoins += 50; SFX.claim(); showToast('🎉 +50💎 수령!'); }
-    else if (type === 'quiz' && m.quizCorrectToday >= 2 && !m.claimedQuiz) { m.claimedQuiz = true; clientState.lobbyCoins += 70; SFX.claim(); showToast('🎉 +70💎 수령!'); }
-    saveClientState();
-    updateLobbyUI();
-    renderClientModal();
-}
 
 /* =========================================================
-   [SECTION 8] 인게임 테트리스 로직 (부드러운 낙하 + 펑펑 효과 + 과학 퀴즈)
+   [SECTION 8] 실시간 1:1 PvP 방 코드 매니저 (PeerJS + AI 연습 봇)
 ========================================================= */
 const COLS = 10, ROWS = 20;
+
+const PvP = (() => {
+    const PEER_PREFIX = 'tetris-kor-pvp-v1-';
+    const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    let peer = null;
+    let conn = null;
+    let isHost = false;
+    let isBot = false;
+    let roomCode = '';
+    let connected = false;
+    let matchActive = false;
+    let incomingGarbage = 0;
+    let lastSyncTime = 0;
+
+    // 상대방 상태
+    let oppProfile = { nickname: '상대방', avatar: '🥊', tierName: '아이언' };
+    let oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    let oppCurrent = null;
+    let oppScore = 0;
+    let oppLines = 0;
+
+    // AI 연습 봇 상태
+    let botTimer = null;
+    let botGarbageQueue = 0;
+
+    function genCode() {
+        let code = '';
+        for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+        return code;
+    }
+
+    function myProfile() {
+        const tier = TIERS[getTierIndexByLp(clientState.rankedLp)];
+        return {
+            nickname: clientState.nickname || '플레이어',
+            avatar: clientState.avatar || '🧩',
+            tierName: tier.name
+        };
+    }
+
+    function cleanupNetwork() {
+        stopBot();
+        if (conn) { try { conn.close(); } catch {} conn = null; }
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        connected = false;
+        matchActive = false;
+        isBot = false;
+        incomingGarbage = 0;
+        updateGarbageGauge();
+    }
+
+    function openLobby() {
+        cleanupNetwork();
+        document.getElementById('pvp-lobby-overlay').classList.add('active');
+        document.getElementById('pvp-tab-bar').style.display = 'grid';
+        document.getElementById('pvp-connected-view').style.display = 'none';
+        document.getElementById('pvp-bot-btn').style.display = 'block';
+        switchTab('create');
+    }
+
+    function closeLobby() {
+        SFX.modalClose();
+        cleanupNetwork();
+        document.getElementById('pvp-lobby-overlay').classList.remove('active');
+    }
+
+    function switchTab(tab) {
+        SFX.tab();
+        document.getElementById('pvp-tab-create').classList.toggle('active', tab === 'create');
+        document.getElementById('pvp-tab-join').classList.toggle('active', tab === 'join');
+        document.getElementById('pvp-view-create').style.display = tab === 'create' ? 'block' : 'none';
+        document.getElementById('pvp-view-join').style.display = tab === 'join' ? 'block' : 'none';
+
+        if (tab === 'create') {
+            createHostRoom();
+        } else {
+            if (peer) { try { peer.destroy(); } catch {} peer = null; }
+            document.getElementById('pvp-join-status').innerText = '방 코드를 입력하고 입장을 눌러주세요.';
+            setTimeout(() => {
+                const inp = document.getElementById('pvp-join-input');
+                if (inp) inp.focus();
+            }, 60);
+        }
+    }
+
+    function createHostRoom() {
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        if (typeof Peer === 'undefined') {
+            document.getElementById('pvp-room-code-display').innerText = 'OFFLINE';
+            document.getElementById('pvp-create-status').innerText = '⚠️ 네트워크(PeerJS)를 불러올 수 없습니다. AI 연습 대전을 이용해 주세요.';
+            return;
+        }
+        isHost = true;
+        roomCode = genCode();
+        document.getElementById('pvp-room-code-display').innerText = roomCode;
+        document.getElementById('pvp-create-status').innerText = '🔄 시그널링 서버에 방을 등록 중...';
+
+        try {
+            peer = new Peer(PEER_PREFIX + roomCode, { debug: 0 });
+            peer.on('open', () => {
+                document.getElementById('pvp-create-status').innerHTML =
+                    `✅ 방이 열렸습니다! 친구에게 코드 <b style="color:#7efeff;">${roomCode}</b>를 공유하세요.`;
+            });
+            peer.on('connection', incoming => {
+                if (connected) { incoming.close(); return; }
+                conn = incoming;
+                setupConnection(conn);
+            });
+            peer.on('error', err => {
+                if (err.type === 'unavailable-id') {
+                    createHostRoom();
+                } else {
+                    document.getElementById('pvp-create-status').innerText = '⚠️ 연결 오류: ' + (err.message || err.type);
+                }
+            });
+        } catch (e) {
+            document.getElementById('pvp-create-status').innerText = '⚠️ 방 생성 실패. 다시 시도해 주세요.';
+        }
+    }
+
+    function joinRoom() {
+        const raw = (document.getElementById('pvp-join-input').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (raw.length < 4) {
+            showToast('6자리 방 코드를 정확히 입력해주세요!');
+            return;
+        }
+        if (typeof Peer === 'undefined') {
+            showToast('네트워크 연결이 필요합니다.');
+            return;
+        }
+        SFX.click();
+        isHost = false;
+        roomCode = raw;
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        document.getElementById('pvp-join-status').innerText = `🔄 방 [${roomCode}]에 접속하는 중...`;
+
+        try {
+            peer = new Peer({ debug: 0 });
+            peer.on('open', () => {
+                conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+                setupConnection(conn);
+                setTimeout(() => {
+                    if (!connected && document.getElementById('pvp-lobby-overlay').classList.contains('active')) {
+                        document.getElementById('pvp-join-status').innerText = '❌ 방을 찾을 수 없습니다. 코드를 다시 확인해 주세요.';
+                    }
+                }, 7000);
+            });
+            peer.on('error', err => {
+                document.getElementById('pvp-join-status').innerText = '❌ 접속 실패: 방 코드가 올바른지 확인하세요.';
+            });
+        } catch {
+            document.getElementById('pvp-join-status').innerText = '❌ 접속 중 오류가 발생했습니다.';
+        }
+    }
+
+    function setupConnection(c) {
+        c.on('open', () => {
+            connected = true;
+            SFX.claim();
+            c.send({ type: 'hello', profile: myProfile() });
+            showConnectedView();
+        });
+        c.on('data', data => handleMessage(data));
+        c.on('close', () => {
+            if (matchActive && !gameOver) {
+                showToast('상대방의 연결이 끊어졌습니다! 부전승 처리됩니다.');
+                finishPvPMatch(true, '상대방 연결 종료');
+            } else if (connected) {
+                showToast('상대방이 방을 나갔습니다.');
+                closeLobby();
+            }
+        });
+        c.on('error', () => {
+            showToast('통신 연결이 불안정합니다.');
+        });
+    }
+
+    function showConnectedView() {
+        const me = myProfile();
+        document.getElementById('pvp-tab-bar').style.display = 'none';
+        document.getElementById('pvp-view-create').style.display = 'none';
+        document.getElementById('pvp-view-join').style.display = 'none';
+        document.getElementById('pvp-bot-btn').style.display = 'none';
+        document.getElementById('pvp-connected-view').style.display = 'block';
+
+        document.getElementById('pvp-me-av').innerText = me.avatar;
+        document.getElementById('pvp-me-nm').innerText = me.nickname;
+        document.getElementById('pvp-me-tr').innerText = me.tierName;
+
+        document.getElementById('pvp-opp-av').innerText = oppProfile.avatar;
+        document.getElementById('pvp-opp-nm').innerText = oppProfile.nickname;
+        document.getElementById('pvp-opp-tr').innerText = oppProfile.tierName;
+
+        const startBtn = document.getElementById('pvp-start-match-btn');
+        if (isHost) {
+            startBtn.style.display = 'block';
+            document.getElementById('pvp-ready-status').innerText = '✅ 상대방이 입장했습니다! 대전 시작을 눌러주세요.';
+        } else {
+            startBtn.style.display = 'none';
+            document.getElementById('pvp-ready-status').innerText = '⏳ 호스트가 대전을 시작할 때까지 대기 중...';
+        }
+    }
+
+    function copyRoomCode() {
+        if (!roomCode) return;
+        const ta = document.createElement('textarea');
+        ta.value = roomCode;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        SFX.equip();
+        showToast(`📋 방 코드 [${roomCode}]가 복사되었습니다!`);
+    }
+
+    function hostStartMatch() {
+        if (!connected || !conn) return;
+        SFX.start();
+        conn.send({ type: 'start' });
+        beginCountdownAndPlay();
+    }
+
+    function startBotPractice() {
+        cleanupNetwork();
+        isBot = true;
+        isHost = true;
+        connected = true;
+        oppProfile = { nickname: '헥스텍 AI 봇', avatar: '🤖', tierName: '골드 AI' };
+        SFX.start();
+        beginCountdownAndPlay();
+    }
+
+    function beginCountdownAndPlay() {
+        document.getElementById('pvp-lobby-overlay').classList.remove('active');
+        document.getElementById('gameover-overlay').classList.remove('active');
+        document.getElementById('pause-overlay').classList.remove('active');
+
+        activeMatchMode = 'pvp';
+        matchActive = true;
+        incomingGarbage = 0;
+        oppScore = 0; oppLines = 0;
+        oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        oppCurrent = null;
+
+        switchToScreen('game-screen');
+        BGM.start('game');
+
+        document.getElementById('pvp-opponent-panel').classList.add('active');
+        document.getElementById('pvp-garbage-gauge').classList.add('active');
+        document.getElementById('opp-avatar').innerText = oppProfile.avatar;
+        document.getElementById('opp-name').innerText = oppProfile.nickname;
+        document.getElementById('opp-score-txt').innerText = '0점 · 0줄';
+        document.getElementById('opp-status-pill').innerText = isBot ? '🤖 AI 대전' : `방 ${roomCode}`;
+
+        resizeCanvases();
+        resetGame();
+        drawOpponentBoard();
+        updateGarbageGauge();
+
+        // 3 - 2 - 1 - FIGHT! 카운트다운
+        const cdOverlay = document.getElementById('pvp-countdown-overlay');
+        const cdText = document.getElementById('pvp-countdown-text');
+        cdOverlay.classList.add('active');
+        const steps = ['3', '2', '1', 'FIGHT!'];
+        let idx = 0;
+
+        function nextStep() {
+            if (!matchActive) { cdOverlay.classList.remove('active'); return; }
+            cdText.innerText = steps[idx];
+            cdText.style.animation = 'none';
+            void cdText.offsetWidth;
+            cdText.style.animation = 'countPop 0.8s ease-out';
+
+            if (idx < 3) SFX.click();
+            else SFX.rankUp();
+
+            idx++;
+            if (idx < steps.length) {
+                setTimeout(nextStep, 750);
+            } else {
+                setTimeout(() => {
+                    cdOverlay.classList.remove('active');
+                    if (!matchActive) return;
+                    running = true;
+                    lastTime = performance.now();
+                    requestAnimationFrame(loop);
+                    if (isBot) startBotLoop();
+                }, 650);
+            }
+        }
+        nextStep();
+    }
+
+    function handleMessage(msg) {
+        if (!msg || !msg.type) return;
+        if (msg.type === 'hello' && msg.profile) {
+            oppProfile = msg.profile;
+            document.getElementById('pvp-opp-av').innerText = oppProfile.avatar;
+            document.getElementById('pvp-opp-nm').innerText = oppProfile.nickname;
+            document.getElementById('pvp-opp-tr').innerText = oppProfile.tierName;
+            document.getElementById('opp-avatar').innerText = oppProfile.avatar;
+            document.getElementById('opp-name').innerText = oppProfile.nickname;
+        } else if (msg.type === 'start' || msg.type === 'rematch_start') {
+            beginCountdownAndPlay();
+        } else if (msg.type === 'state') {
+            oppGrid = msg.grid || oppGrid;
+            oppCurrent = msg.current || null;
+            oppScore = msg.score || 0;
+            oppLines = msg.lines || 0;
+            document.getElementById('opp-score-txt').innerText = `${oppScore}점 · ${oppLines}줄`;
+            drawOpponentBoard();
+        } else if (msg.type === 'attack') {
+            const amt = Math.max(1, Math.min(8, msg.amount || 1));
+            receiveAttack(amt, msg.reason || '상대 공격');
+        } else if (msg.type === 'gameover') {
+            oppScore = msg.score ?? oppScore;
+            oppLines = msg.lines ?? oppLines;
+            finishPvPMatch(true, '상대방 게임 오버');
+        } else if (msg.type === 'rematch_req') {
+            showToast('⚔️ 상대방이 재대결을 요청했습니다! 다시 도전 버튼을 눌러 수락하세요.');
+            const retryBtn = document.getElementById('gameover-retry-btn');
+            if (retryBtn) retryBtn.innerText = '⚔️ 재대결 수락!';
+        }
+    }
+
+    function syncState(force = false) {
+        if (activeMatchMode !== 'pvp' || !matchActive || isBot || !conn || !connected) return;
+        const now = performance.now();
+        if (!force && now - lastSyncTime < 130) return;
+        lastSyncTime = now;
+        try {
+            conn.send({
+                type: 'state',
+                grid,
+                current: current ? { x: current.x, y: current.y, cells: current.cells, color: current.color } : null,
+                score,
+                lines
+            });
+        } catch {}
+    }
+
+    function sendAttack(amount, reason = '') {
+        if (activeMatchMode !== 'pvp' || !matchActive || amount <= 0) return;
+
+        // 1. 내 수신 대기 방해 줄 먼저 상쇄(카운터)
+        let remaining = amount;
+        if (incomingGarbage > 0) {
+            const canceled = Math.min(incomingGarbage, remaining);
+            incomingGarbage -= canceled;
+            remaining -= canceled;
+            updateGarbageGauge();
+            floatingTexts.push({ x: boardCanvas.width / 2, y: boardCanvas.height * 0.42, text: `🛡️ ${canceled}줄 방어!`, life: 1 });
+        }
+
+        if (remaining <= 0) return;
+
+        SFX.attack();
+        floatingTexts.push({ x: boardCanvas.width / 2, y: boardCanvas.height * 0.34, text: `⚔️ ${remaining}줄 공격!`, life: 1 });
+
+        if (isBot) {
+            botGarbageQueue += remaining;
+        } else if (conn && connected) {
+            try { conn.send({ type: 'attack', amount: remaining, reason }); } catch {}
+        }
+    }
+
+    function receiveAttack(amount, reason = '') {
+        if (!matchActive || gameOver) return;
+        incomingGarbage = Math.min(12, incomingGarbage + amount);
+        updateGarbageGauge();
+        SFX.garbageIn();
+        if (clientState.settings.shake) { shakeTime = 200; shakeMag = 4; }
+        floatingTexts.push({ x: boardCanvas.width / 2, y: boardCanvas.height * 0.25, text: `⚠️ +${amount}줄 피격!`, life: 1 });
+    }
+
+    function applyPendingGarbage() {
+        if (activeMatchMode !== 'pvp' || incomingGarbage <= 0) return;
+        const count = incomingGarbage;
+        incomingGarbage = 0;
+        updateGarbageGauge();
+
+        const gapCol = Math.floor(Math.random() * COLS);
+        for (let i = 0; i < count; i++) {
+            grid.shift();
+            const newRow = Array(COLS).fill('#64748b');
+            newRow[gapCol] = null;
+            grid.push(newRow);
+        }
+        SFX.garbageIn();
+        if (collides(current, 0, 0)) {
+            triggerGameOver();
+        }
+    }
+
+    function updateGarbageGauge() {
+        const fill = document.getElementById('pvp-garbage-fill');
+        if (!fill) return;
+        const pct = Math.min(100, (incomingGarbage / 10) * 100);
+        fill.style.height = pct + '%';
+    }
+
+    function notifyMyGameOver() {
+        if (!matchActive) return;
+        if (!isBot && conn && connected) {
+            try { conn.send({ type: 'gameover', score, lines }); } catch {}
+        }
+        finishPvPMatch(false, '내 보드 가득 참');
+    }
+
+    function finishPvPMatch(didWin, reasonText) {
+        if (!matchActive) return;
+        matchActive = false;
+        gameOver = true;
+        running = false;
+        stopBot();
+
+        document.getElementById('quiz-overlay').classList.remove('active');
+        document.getElementById('shop-overlay').classList.remove('active');
+        document.getElementById('pause-overlay').classList.remove('active');
+
+        const bonusXp = didWin ? 120 : 40;
+        clientState.passXp += bonusXp;
+        if (didWin) {
+            clientState.pvpWins = (clientState.pvpWins || 0) + 1;
+            SFX.rankUp();
+        } else {
+            clientState.pvpLosses = (clientState.pvpLosses || 0) + 1;
+            SFX.gameOver();
+        }
+        saveClientState();
+
+        document.getElementById('gameover-title').innerText = didWin ? '🏆 PvP 승리!' : '💀 PvP 패배';
+        document.getElementById('gameover-summary').innerHTML = `
+            <div style="font-size:15px; font-weight:900; color:${didWin ? '#4dff88' : '#fb7185'}; margin-bottom:8px;">
+                ${didWin ? '상대방을 제압하고 승리했습니다!' : '아쉽게 패배했습니다!'} (${reasonText})
+            </div>
+            나: <b style="color:#ffd76b;">${score}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore}점</b> (${oppLines}줄)<br>
+            ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b> · 통산 PvP: <b>${clientState.pvpWins}승 ${clientState.pvpLosses}패</b>
+        `;
+        const retryBtn = document.getElementById('gameover-retry-btn');
+        if (retryBtn) retryBtn.innerText = isBot ? '🔄 AI 재대결' : '⚔️ 재대결';
+        document.getElementById('gameover-overlay').classList.add('active');
+    }
+
+    function requestRematch() {
+        if (isBot) {
+            beginCountdownAndPlay();
+            return;
+        }
+        if (!conn || !connected) {
+            showToast('상대방과 연결되어 있지 않습니다.');
+            return;
+        }
+        SFX.start();
+        if (isHost) {
+            conn.send({ type: 'rematch_start' });
+            beginCountdownAndPlay();
+        } else {
+            conn.send({ type: 'rematch_req' });
+            showToast('호스트에게 재대결을 요청했습니다! 잠시 기다려주세요.');
+        }
+    }
+
+    function drawOpponentBoard() {
+        const c = document.getElementById('opponent-board');
+        if (!c || c.width === 0) return;
+        const ctx = c.getContext('2d');
+        const sz = c.width / COLS;
+
+        ctx.fillStyle = '#060812';
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.1)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * sz, 0); ctx.lineTo(x * sz, c.height); ctx.stroke(); }
+        for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * sz); ctx.lineTo(c.width, y * sz); ctx.stroke(); }
+
+        for (let y = 0; y < ROWS; y++) {
+            for (let x = 0; x < COLS; x++) {
+                if (oppGrid[y] && oppGrid[y][x]) {
+                    ctx.fillStyle = oppGrid[y][x];
+                    ctx.fillRect(x * sz + 0.5, y * sz + 0.5, sz - 1, sz - 1);
+                }
+            }
+        }
+        if (oppCurrent && oppCurrent.cells) {
+            ctx.fillStyle = oppCurrent.color || '#fb7185';
+            oppCurrent.cells.forEach(([cx, cy]) => {
+                const gx = oppCurrent.x + cx, gy = oppCurrent.y + cy;
+                if (gy >= 0 && gy < ROWS && gx >= 0 && gx < COLS) {
+                    ctx.fillRect(gx * sz + 0.5, gy * sz + 0.5, sz - 1, sz - 1);
+                }
+            });
+        }
+    }
+
+    // AI 연습 봇 시뮬레이션 (혼자서도 PvP 공격·방어 체험 가능)
+    function startBotLoop() {
+        stopBot();
+        botGarbageQueue = 0;
+        botTimer = setInterval(() => {
+            if (!matchActive || !isBot) { stopBot(); return; }
+
+            // 1. 플레이어로부터 받은 방해 줄 적용
+            if (botGarbageQueue > 0) {
+                const gap = Math.floor(Math.random() * COLS);
+                for (let g = 0; g < botGarbageQueue; g++) {
+                    if (oppGrid[0].some(c => c !== null)) {
+                        finishPvPMatch(true, 'AI 봇 격파!');
+                        return;
+                    }
+                    oppGrid.shift();
+                    const row = Array(COLS).fill('#64748b');
+                    row[gap] = null;
+                    oppGrid.push(row);
+                }
+                botGarbageQueue = 0;
+            }
+
+            // 2. AI 봇이 랜덤 블록을 바닥에 쌓기
+            const key = SHAPE_KEYS[Math.floor(Math.random() * SHAPE_KEYS.length)];
+            const shape = SHAPES[key];
+            const placeX = Math.floor(Math.random() * (COLS - 3));
+            let dropY = 0;
+            while (dropY < ROWS - 2) {
+                let hit = false;
+                for (const [cx, cy] of shape.cells) {
+                    const ny = dropY + cy + 1;
+                    const nx = placeX + cx;
+                    if (ny >= ROWS || (ny >= 0 && oppGrid[ny][nx])) { hit = true; break; }
+                }
+                if (hit) break;
+                dropY++;
+            }
+
+            let toppedOut = false;
+            for (const [cx, cy] of shape.cells) {
+                const gy = dropY + cy, gx = placeX + cx;
+                if (gy <= 0) toppedOut = true;
+                else if (gy < ROWS && gx >= 0 && gx < COLS) oppGrid[gy][gx] = shape.color;
+            }
+            if (toppedOut) {
+                finishPvPMatch(true, 'AI 봇 격파!');
+                return;
+            }
+
+            // 3. AI 봇 줄 제거 및 반격
+            let cleared = 0;
+            for (let y = ROWS - 1; y >= 0; y--) {
+                const filled = oppGrid[y].filter(c => c !== null).length;
+                if (filled >= COLS - 1 && Math.random() < 0.65) {
+                    oppGrid.splice(y, 1);
+                    oppGrid.unshift(Array(COLS).fill(null));
+                    cleared++;
+                    y++;
+                }
+            }
+            if (cleared > 0) {
+                oppLines += cleared;
+                oppScore += cleared * 150;
+                if (cleared >= 2 || Math.random() < 0.35) {
+                    receiveAttack(cleared >= 2 ? cleared : 1, 'AI 봇 공격');
+                }
+            } else {
+                oppScore += 20;
+            }
+            document.getElementById('opp-score-txt').innerText = `${oppScore}점 · ${oppLines}줄`;
+            drawOpponentBoard();
+        }, 1050);
+    }
+
+    function stopBot() {
+        if (botTimer) { clearInterval(botTimer); botTimer = null; }
+    }
+
+    function leavePvP() {
+        if (matchActive && !isBot && conn && connected) {
+            try { conn.send({ type: 'gameover', score, lines }); } catch {}
+        }
+        cleanupNetwork();
+        document.getElementById('pvp-opponent-panel').classList.remove('active');
+        document.getElementById('pvp-garbage-gauge').classList.remove('active');
+        document.getElementById('pvp-countdown-overlay').classList.remove('active');
+    }
+
+    return {
+        openLobby, closeLobby, switchTab, joinRoom, copyRoomCode,
+        hostStartMatch, startBotPractice, syncState, sendAttack,
+        applyPendingGarbage, notifyMyGameOver, requestRematch,
+        drawOpponentBoard, leavePvP,
+        isMatchActive: () => matchActive
+    };
+})();
+
+/* =========================================================
+   [SECTION 9] 인게임 테트리스 로직 (부드러운 낙하 + 펑펑 효과 + 과학 퀴즈)
+========================================================= */
 const boardCanvas = document.getElementById('board');
 const bctx = boardCanvas.getContext('2d');
 const holdCanvas = document.getElementById('hold-canvas');
@@ -2929,6 +3478,15 @@ function resizeCanvases() {
     cellSize = boardCanvas.width / COLS;
     holdCanvas.width = holdCanvas.clientWidth; holdCanvas.height = holdCanvas.clientHeight;
     nextCanvas.width = nextCanvas.clientWidth; nextCanvas.height = nextCanvas.clientHeight;
+
+    const oppWrap = document.getElementById('opp-board-wrap');
+    const oppCanvas = document.getElementById('opponent-board');
+    if (oppWrap && oppCanvas && oppWrap.clientWidth > 0) {
+        oppCanvas.width = oppWrap.clientWidth;
+        oppCanvas.height = oppWrap.clientHeight;
+        PvP.drawOpponentBoard();
+    }
+
     if (current) { draw(); drawHold(); drawNext(); }
 }
 window.addEventListener('resize', resizeCanvases);
@@ -3002,18 +3560,37 @@ function createPiece(key) {
 }
 
 function launchGameFromLobby() {
+    if (clientState.selectedMode === 'pvp') {
+        SFX.playClick();
+        closeModeSelectOverlay(true);
+        PvP.openLobby();
+        return;
+    }
+
     SFX.start();
     closeModeSelectOverlay(true);
     activeMatchMode = clientState.selectedMode || 'ranked';
+    document.getElementById('pvp-opponent-panel').classList.remove('active');
+    document.getElementById('pvp-garbage-gauge').classList.remove('active');
     switchToScreen('game-screen');
     BGM.start('game');
     document.getElementById('gameover-overlay').classList.remove('active');
     document.getElementById('pause-overlay').classList.remove('active');
+    document.getElementById('gameover-title').innerText = '💥 게임 오버';
+    document.getElementById('gameover-retry-btn').innerText = '🔄 다시 도전';
     resizeCanvases();
     resetGame();
     running = true;
     lastTime = performance.now();
     requestAnimationFrame(loop);
+}
+
+function handleGameOverRetry() {
+    if (activeMatchMode === 'pvp') {
+        PvP.requestRematch();
+    } else {
+        restartCurrentMatch();
+    }
 }
 
 function restartCurrentMatch() {
@@ -3030,6 +3607,9 @@ function restartCurrentMatch() {
 function returnToLobby() {
     running = false;
     SFX.back();
+    if (activeMatchMode === 'pvp') {
+        PvP.leavePvP();
+    }
     document.getElementById('gameover-overlay').classList.remove('active');
     document.getElementById('pause-overlay').classList.remove('active');
     document.getElementById('quiz-overlay').classList.remove('active');
@@ -3039,18 +3619,30 @@ function returnToLobby() {
 
 function openPauseModal() {
     if (gameOver) { returnToLobby(); return; }
-    running = false;
     SFX.pause();
-    document.getElementById('pause-desc').innerText = activeMatchMode === 'ranked'
-        ? '랭크 게임을 계속 진행하시겠습니까?'
-        : '게임을 계속 진행하시겠습니까?';
+    const restartBtn = document.getElementById('pause-restart-btn');
+    if (activeMatchMode === 'pvp') {
+        // PvP 대전 중에는 실시간 동기화를 유지하며 기권 안내만 표시
+        document.getElementById('pause-desc').innerText = 'PvP 대전 중입니다. 로비로 나가면 패배 처리됩니다.';
+        if (restartBtn) restartBtn.style.display = 'none';
+    } else {
+        running = false;
+        if (restartBtn) restartBtn.style.display = 'block';
+        document.getElementById('pause-desc').innerText = activeMatchMode === 'ranked'
+            ? '랭크 게임을 계속 진행하시겠습니까?'
+            : '게임을 계속 진행하시겠습니까?';
+    }
     document.getElementById('pause-overlay').classList.add('active');
 }
 
 function resumeFromPause() {
     SFX.resume();
     document.getElementById('pause-overlay').classList.remove('active');
-    if (!gameOver) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+    if (!gameOver && !running) {
+        running = true;
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+    }
 }
 
 function resetGame() {
@@ -3151,8 +3743,15 @@ function lockPiece(fromHardDrop = false) {
         if (gy < 0) { triggerGameOver(); return; }
         grid[gy][gx] = current.color;
     }
-    clearLines();
-    spawnNext();
+    const cleared = clearLines();
+    // PvP: 줄을 지우지 못했을 때 대기 중인 방해 줄이 바닥에서 올라옴
+    if (activeMatchMode === 'pvp' && cleared === 0) {
+        PvP.applyPendingGarbage();
+    }
+    if (!gameOver) {
+        spawnNext();
+        PvP.syncState(true);
+    }
 }
 
 function spawnLineClearEffect(rowY, rowColors) {
@@ -3206,6 +3805,13 @@ function clearLines() {
         floatingTexts.push({ x: boardCanvas.width / 2, y: (midY + 0.5) * cellSize, text: `${labels[cleared]} +${points}`, life: 1 });
         if (clientState.settings.shake) { shakeTime = 160 + cleared * 40; shakeMag = 2 + cleared * 1.5; }
 
+        // PvP: 2줄->1줄, 3줄->2줄, 4줄(테트리스)->4줄 방해 줄 공격 및 상쇄
+        if (activeMatchMode === 'pvp') {
+            const attackTable = [0, 0, 1, 2, 4];
+            const atk = attackTable[cleared] || 0;
+            if (atk > 0) PvP.sendAttack(atk, labels[cleared]);
+        }
+
         const newLevel = Math.floor(lines / 10) + 1;
         if (newLevel !== level) {
             level = newLevel;
@@ -3217,6 +3823,7 @@ function clearLines() {
         const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.ranked;
         if (linesSinceQuiz >= mObj.quizLines) { draw(); triggerQuiz(); }
     }
+    return cleared;
 }
 
 function triggerQuiz() {
@@ -3260,7 +3867,12 @@ function answerQuiz(i) {
         clientState.passXp += 20;
         clientState.dailyMission.quizCorrectToday++;
         SFX.correct();
-        fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 매치 코인 획득!</span>`;
+        if (activeMatchMode === 'pvp') {
+            PvP.sendAttack(2, '과학 퀴즈 정답');
+            fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 &amp; 상대에게 2줄 공격!</span>`;
+        } else {
+            fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 매치 코인 획득!</span>`;
+        }
     } else {
         addGarbageRow();
         SFX.wrong();
@@ -3292,6 +3904,7 @@ function removeBestRow() {
     floatingTexts.push({ x: boardCanvas.width / 2, y: (bestIdx + 0.5) * cellSize, text: '✨ 줄 삭제!', life: 1 });
     grid.splice(bestIdx, 1);
     grid.unshift(Array(COLS).fill(null));
+    PvP.syncState(true);
 }
 
 function addGarbageRow() {
@@ -3305,7 +3918,7 @@ function addGarbageRow() {
 
 function openInGameShop() {
     if (gameOver || !current) return;
-    running = false;
+    if (activeMatchMode !== 'pvp') running = false;
     SFX.modalOpen();
     renderInGameShop();
     document.getElementById('shop-overlay').classList.add('active');
@@ -3313,7 +3926,7 @@ function openInGameShop() {
 function closeInGameShop() {
     SFX.modalClose();
     document.getElementById('shop-overlay').classList.remove('active');
-    if (!gameOver) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+    if (!gameOver && !running) { running = true; lastTime = performance.now(); requestAnimationFrame(loop); }
     draw();
 }
 function renderInGameShop() {
@@ -3355,6 +3968,12 @@ function useItem(id) {
 }
 
 function triggerGameOver() {
+    if (gameOver) return;
+    if (activeMatchMode === 'pvp') {
+        PvP.notifyMyGameOver();
+        return;
+    }
+
     gameOver = true; running = false;
     const speedBonusXp = activeMatchMode === 'speed' ? Math.round(matchXpEarned * 0.5) : 0;
     if (speedBonusXp > 0) {
@@ -3389,12 +4008,14 @@ function triggerGameOver() {
         summaryHtml += `<div style="color:#94a3b8; margin-top:6px;">(${mObj.title} 완료)</div>`;
     }
     saveClientState();
+    document.getElementById('gameover-title').innerText = '💥 게임 오버';
+    document.getElementById('gameover-retry-btn').innerText = '🔄 다시 도전';
     document.getElementById('gameover-summary').innerHTML = summaryHtml;
     document.getElementById('gameover-overlay').classList.add('active');
 }
 
 /* =========================================================
-   [SECTION 9] 캔버스 렌더링 & 메인 게임 루프
+   [SECTION 10] 캔버스 렌더링 & 메인 게임 루프
 ========================================================= */
 function drawCell(ctx, x, y, size, color) {
     const skin = clientState.equippedSkin || 'classic';
@@ -3435,20 +4056,17 @@ function draw() {
         bctx.translate(dx, dy);
     }
 
-    // 격자선
     bctx.strokeStyle = boardTheme.gridLine;
     bctx.lineWidth = 1;
     for (let x = 0; x <= COLS; x++) { bctx.beginPath(); bctx.moveTo(x * cellSize, 0); bctx.lineTo(x * cellSize, boardCanvas.height); bctx.stroke(); }
     for (let y = 0; y <= ROWS; y++) { bctx.beginPath(); bctx.moveTo(0, y * cellSize); bctx.lineTo(boardCanvas.width, y * cellSize); bctx.stroke(); }
 
-    // 고정 블록
     for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
             if (grid[y][x]) drawCell(bctx, x * cellSize, y * cellSize, cellSize, grid[y][x]);
         }
     }
 
-    // 하드 드롭 잔상
     dropTrails.forEach(tr => {
         bctx.save();
         bctx.globalAlpha = tr.alpha;
@@ -3465,7 +4083,6 @@ function draw() {
         bctx.restore();
     });
 
-    // 고스트 블록
     if (clientState.settings.ghost) {
         let ghostY = 0;
         while (!collides(current, 0, ghostY + 1)) ghostY++;
@@ -3477,13 +4094,11 @@ function draw() {
         bctx.restore();
     }
 
-    // 현재 낙하 중인 블록 (부드러운 연속 보간)
     current.cells.forEach(([cx, cy]) => {
         const gy = current.visualY + cy;
         if (gy > -1.5) drawCell(bctx, (current.visualX + cx) * cellSize, gy * cellSize, cellSize, current.color);
     });
 
-    // 줄 제거 플래시 & 파티클 & 콤보 텍스트
     lineFlashes.forEach(f => {
         bctx.save(); bctx.globalAlpha = f.life;
         bctx.fillStyle = f.color;
@@ -3546,14 +4161,12 @@ function loop(t) {
         else { dropTimer = 0; lockPiece(false); if (!running) return; }
     }
 
-    // 부드러운 낙하 및 좌우 이동 보간
     const fallProg = collides(current, 0, 1) ? 0 : Math.min(1, dropTimer / eff);
     const targetY = current.y + fallProg;
     const lerp = 1 - Math.exp(-dt * 0.028);
     current.visualX += (current.x - current.visualX) * lerp;
     current.visualY += (targetY - current.visualY) * lerp;
 
-    // 이펙트 갱신
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     dropTrails.forEach(tr => tr.alpha -= dt * 0.0022);
     dropTrails = dropTrails.filter(tr => tr.alpha > 0);
@@ -3565,6 +4178,7 @@ function loop(t) {
     floatingTexts = floatingTexts.filter(ft => ft.life > 0);
 
     draw();
+    PvP.syncState(false);
     requestAnimationFrame(loop);
 }
 
@@ -3592,6 +4206,11 @@ boardCanvas.addEventListener('touchend', () => {
 
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+        const pvpLobby = document.getElementById('pvp-lobby-overlay');
+        if (pvpLobby && pvpLobby.classList.contains('active')) {
+            PvP.closeLobby();
+            return;
+        }
         const modeOverlay = document.getElementById('mode-select-overlay');
         if (modeOverlay && modeOverlay.classList.contains('active')) {
             closeModeSelectOverlay();
@@ -3619,6 +4238,13 @@ window.onload = function () {
     updateLobbyUI();
     resizeCanvases();
     openWelcomeModalIfNeeded();
+
+    const joinInp = document.getElementById('pvp-join-input');
+    if (joinInp) {
+        joinInp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') PvP.joinRoom();
+        });
+    }
 };
 </script>
 </body>
