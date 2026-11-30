@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>TETRIS 클라이언트 · PvP Edition</title>
-<!-- 실시간 방 코드 P2P 통신을 위한 PeerJS 라이브러리 -->
+<title>TETRIS 클라이언트 · Ranked PvP Edition</title>
+<!-- 실시간 방 코드 및 랭크 P2P 통신을 위한 PeerJS 라이브러리 -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -181,7 +181,6 @@
         display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end;
         padding-top: 8px;
     }
-
     .right-bottom-stack {
         display: flex; flex-direction: column; align-items: flex-end; gap: 14px; width: 100%;
     }
@@ -236,18 +235,15 @@
     .tft-play-recess {
         width: 100%; height: 100%; background: #070d16;
         border-radius: 999px 2px 2px 999px; padding: 3px;
-        display: flex; align-items: center;
-        overflow: hidden;
+        display: flex; align-items: center; overflow: hidden;
         box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.95);
     }
     .tft-play-chevron-rim {
         position: relative; width: 100%; height: 100%;
-        border-radius: 999px 0 0 999px;
-        overflow: hidden;
+        border-radius: 999px 0 0 999px; overflow: hidden;
         background: linear-gradient(90deg, #7efeff 0%, #38f2ff 55%, #19c3ff 100%);
         clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%);
-        padding: 2.5px;
-        transition: background 0.25s ease;
+        padding: 2.5px; transition: background 0.25s ease;
     }
     .tft-play-btn:hover .tft-play-chevron-rim {
         background: linear-gradient(90deg, #ffffff 0%, #b5ffff 45%, #38f2ff 100%);
@@ -297,7 +293,6 @@
         transform: scale(1.04);
     }
 
-    /* 카드/버튼 공용 광택 스윕 & 에너지 애니메이션 */
     .tft-mode-card::after, .loadout-slot::after, .battlepass-card::after {
         content: ''; position: absolute; top: -30%; left: -120%;
         width: 60%; height: 160%;
@@ -331,15 +326,11 @@
         background: rgba(7, 11, 24, 0.56);
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
+        opacity: 0; visibility: hidden; pointer-events: none;
         transition: opacity 0.24s ease, visibility 0.24s ease;
     }
     #mode-select-overlay.active {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
+        opacity: 1; visibility: visible; pointer-events: auto;
     }
     .mode-select-inner {
         width: 100%; max-width: 780px; max-height: 92vh;
@@ -348,9 +339,7 @@
         transform: scale(0.95);
         transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    #mode-select-overlay.active .mode-select-inner {
-        transform: scale(1);
-    }
+    #mode-select-overlay.active .mode-select-inner { transform: scale(1); }
     .mode-select-header {
         width: 100%; max-width: 740px;
         display: flex; align-items: center; justify-content: space-between;
@@ -358,23 +347,17 @@
     }
     .mode-select-title {
         font-size: 20px; font-weight: 900; color: #f6e09c;
-        letter-spacing: 0.6px;
-        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+        letter-spacing: 0.6px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
     }
     .mode-close-btn {
         display: inline-flex; align-items: center; gap: 6px;
         background: rgba(12, 19, 36, 0.78);
         border: 1.5px solid rgba(200, 155, 60, 0.5);
         color: #f0e6d2; border-radius: 999px;
-        padding: 7px 15px; font-size: 13px; font-weight: 800;
-        cursor: pointer;
+        padding: 7px 15px; font-size: 13px; font-weight: 800; cursor: pointer;
         transition: background 0.18s, border-color 0.18s, transform 0.15s;
     }
-    .mode-close-btn:hover {
-        background: rgba(34, 48, 82, 0.92);
-        border-color: #f6e09c;
-        transform: translateY(-1px);
-    }
+    .mode-close-btn:hover { background: rgba(34, 48, 82, 0.92); border-color: #f6e09c; transform: translateY(-1px); }
     .mode-cards-rows { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 740px; }
     .mode-cards-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; width: 100%; }
 
@@ -389,15 +372,9 @@
         border-color: #7efeff; transform: translateY(-4px) scale(1.03);
         animation: modeCardGlow 1.6s ease-in-out infinite alternate;
     }
-    .tft-mode-card.pvp-card-accent {
-        border-color: #e11d48;
-    }
-    .tft-mode-card.pvp-card-accent:hover {
-        border-color: #fda4af;
-    }
-    .tft-mode-card.pvp-card-accent.selected {
-        border-color: #7efeff;
-    }
+    .tft-mode-card.pvp-card-accent { border-color: #e11d48; }
+    .tft-mode-card.pvp-card-accent:hover { border-color: #fda4af; }
+    .tft-mode-card.pvp-card-accent.selected { border-color: #7efeff; }
     .pvp-new-badge {
         position: absolute; top: 9px; left: 9px; z-index: 3;
         background: linear-gradient(135deg, #f43f5e, #e11d48);
@@ -406,26 +383,25 @@
         border: 1px solid rgba(255, 228, 230, 0.7);
         box-shadow: 0 2px 10px rgba(244, 63, 94, 0.65);
     }
+    .ranked-v3-badge {
+        position: absolute; top: 9px; left: 9px; z-index: 3;
+        background: linear-gradient(135deg, #f59e0b, #b45309);
+        color: #fff; font-size: 10px; font-weight: 900; letter-spacing: 0.4px;
+        padding: 3px 8px; border-radius: 999px;
+        border: 1px solid rgba(254, 240, 138, 0.75);
+        box-shadow: 0 2px 10px rgba(245, 158, 11, 0.65);
+    }
     @keyframes modeCardGlow {
         0%   { box-shadow: 0 0 20px rgba(56, 242, 255, 0.72), 0 0 6px rgba(255, 255, 255, 0.6), 0 14px 34px rgba(0, 0, 0, 0.75); }
         100% { box-shadow: 0 0 34px rgba(110, 250, 255, 1), 0 0 12px rgba(255, 255, 255, 0.9), 0 16px 38px rgba(0, 0, 0, 0.8); }
     }
-    .mode-card-art {
-        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    }
-    .mode-card-art-emoji {
-        font-size: 68px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65));
-        transition: transform 0.25s ease;
-    }
+    .mode-card-art { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+    .mode-card-art-emoji { font-size: 68px; filter: drop-shadow(0 10px 18px rgba(0,0,0,0.65)); transition: transform 0.25s ease; }
     .tft-mode-card:hover .mode-card-art-emoji { transform: scale(1.12); }
-    .mode-card-vignette {
-        position: absolute; inset: 0;
-        background: linear-gradient(180deg, transparent 42%, rgba(6, 10, 20, 0.92) 100%);
-    }
+    .mode-card-vignette { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 42%, rgba(6, 10, 20, 0.92) 100%); }
     .mode-card-footer {
         position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 10px 12px;
+        display: flex; align-items: center; justify-content: space-between; padding: 10px 12px;
     }
     .mode-card-name { font-size: 15px; font-weight: 900; color: #f8fafc; text-shadow: 0 2px 6px #000; }
     .mode-card-emblem {
@@ -500,7 +476,7 @@
     .loadout-rand-btn:hover { background: rgba(200, 155, 60, 0.2); transform: translateY(-1px); }
 
     /* =========================================================
-       [화면 4] 인게임 테트리스 화면 + PvP 상대 보드 패널
+       [화면 4] 인게임 테트리스 화면 + PvP/랭크 상대 보드 패널
     ========================================================= */
     #game-screen { background: #0d0d16; }
     #top-bar {
@@ -526,7 +502,7 @@
         border-radius: 6px; border: 2px solid #33334d;
     }
 
-    /* PvP 내 보드 왼쪽 방해 줄(공격 예고) 게이지 */
+    /* PvP/랭크 내 보드 왼쪽 방해 줄(공격 예고) 게이지 */
     #pvp-garbage-gauge {
         display: none;
         position: absolute; left: -13px; top: 0; bottom: 0; width: 9px;
@@ -543,7 +519,7 @@
         transition: height 0.2s ease;
     }
 
-    /* PvP 상대방 실시간 보드 패널 */
+    /* PvP/랭크 상대방 실시간 보드 패널 */
     #pvp-opponent-panel {
         display: none;
         flex-direction: column; align-items: center; justify-content: center;
@@ -555,20 +531,30 @@
         flex-shrink: 0;
     }
     #pvp-opponent-panel.active { display: flex; }
+    #pvp-opponent-panel.ranked-theme {
+        border-color: rgba(245, 158, 11, 0.7);
+        box-shadow: 0 0 24px rgba(245, 158, 11, 0.22);
+    }
     .opp-header {
         display: flex; align-items: center; gap: 6px; width: 100%;
         padding: 4px 6px; border-radius: 8px;
         background: rgba(244, 63, 94, 0.12);
         border: 1px solid rgba(244, 63, 94, 0.3);
     }
+    #pvp-opponent-panel.ranked-theme .opp-header {
+        background: rgba(245, 158, 11, 0.14);
+        border-color: rgba(245, 158, 11, 0.38);
+    }
     .opp-avatar {
         width: 28px; height: 28px; border-radius: 50%;
         background: #1a1f36; border: 1.5px solid #fb7185;
         display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
     }
+    #pvp-opponent-panel.ranked-theme .opp-avatar { border-color: #f6e09c; }
     .opp-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; text-align: left; }
     .opp-name { font-size: 11px; font-weight: 900; color: #ffe4e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .opp-sub { font-size: 10px; color: #fda4af; font-weight: 700; }
+    .opp-sub { font-size: 10px; color: #fda4af; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #pvp-opponent-panel.ranked-theme .opp-sub { color: #fde68a; }
     #opp-board-wrap {
         flex: 1; min-height: 0; aspect-ratio: 10/20; position: relative; display: flex;
     }
@@ -577,19 +563,22 @@
         background: #060812; border-radius: 5px;
         border: 1.5px solid rgba(244, 63, 94, 0.45);
     }
+    #pvp-opponent-panel.ranked-theme canvas#opponent-board { border-color: rgba(245, 158, 11, 0.48); }
     .opp-status-pill {
         width: 100%; text-align: center; font-size: 10px; font-weight: 800;
         padding: 3px 6px; border-radius: 6px;
         background: rgba(15, 23, 42, 0.85); color: #fda4af;
         border: 1px solid rgba(244, 63, 94, 0.28);
     }
+    #pvp-opponent-panel.ranked-theme .opp-status-pill {
+        color: #fde68a; border-color: rgba(245, 158, 11, 0.35);
+    }
 
     #side-panel {
         display: flex; flex-direction: column; gap: 8px;
         width: 86px; flex-shrink: 0; max-height: 100%;
         overflow-y: auto; overflow-x: hidden;
-        padding: 6px 8px 6px 2px;
-        scrollbar-width: none;
+        padding: 6px 8px 6px 2px; scrollbar-width: none;
     }
     #side-panel::-webkit-scrollbar { display: none; }
 
@@ -626,7 +615,7 @@
     .spacer { flex: 1; max-width: 14px; }
 
     /* =========================================================
-       PvP 방 코드 로비 & 카운트다운 오버레이
+       PvP & 랭크 매칭 로비 & 카운트다운 오버레이
     ========================================================= */
     .pvp-code-box {
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -643,7 +632,7 @@
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
         background: rgba(15, 23, 42, 0.85);
         border: 1.5px solid rgba(200, 155, 60, 0.45);
-        border-radius: 12px; padding: 14px; margin: 10px 0 14px;
+        border-radius: 12px; padding: 14px; margin: 10px 0 12px;
     }
     .pvp-player-card {
         flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
@@ -654,19 +643,17 @@
         display: flex; align-items: center; justify-content: center; font-size: 24px;
     }
     .pvp-player-card .nm { font-size: 13px; font-weight: 900; color: #f8fafc; }
-    .pvp-player-card .tr { font-size: 11px; color: #94a3b8; font-weight: 700; }
+    .pvp-player-card .tr { font-size: 11px; color: #fde68a; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; }
     .pvp-vs-badge {
         font-size: 20px; font-weight: 900; color: #f43f5e;
         text-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
     }
     .pvp-status-line {
         font-size: 12px; color: #cbd5e1; text-align: center;
-        padding: 8px 10px; border-radius: 8px;
-        background: rgba(255, 255, 255, 0.04); margin-bottom: 12px;
+        padding: 9px 10px; border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04); margin-bottom: 12px; line-height: 1.5;
     }
-    .pvp-tab-bar {
-        display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
-    }
+    .pvp-tab-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
     .pvp-tab-btn {
         padding: 10px; border-radius: 10px;
         border: 1.5px solid rgba(148, 163, 184, 0.25);
@@ -678,9 +665,31 @@
         background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(30, 58, 138, 0.45));
         box-shadow: 0 0 12px rgba(56, 242, 255, 0.25);
     }
-    #pvp-countdown-overlay {
-        z-index: 80; background: rgba(4, 7, 15, 0.65);
+    .ranked-stakes-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .stake-pill {
+        border-radius: 10px; padding: 8px 10px; text-align: center;
+        font-size: 11px; font-weight: 800; line-height: 1.45;
     }
+    .stake-pill.win {
+        background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(74, 222, 128, 0.4); color: #86efac;
+    }
+    .stake-pill.lose {
+        background: rgba(244, 63, 94, 0.12); border: 1px solid rgba(251, 113, 133, 0.42); color: #fda4af;
+    }
+    .stake-pill.demote {
+        background: rgba(225, 29, 72, 0.26); border: 1.5px solid #fb7185; color: #fecdd3;
+        box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+    }
+    .queue-spinner {
+        display: inline-block; width: 14px; height: 14px;
+        border: 2px solid rgba(56, 242, 255, 0.25);
+        border-top-color: #38f2ff; border-radius: 50%;
+        animation: spinQueue 0.8s linear infinite;
+        vertical-align: -2px; margin-right: 6px;
+    }
+    @keyframes spinQueue { to { transform: rotate(360deg); } }
+
+    #pvp-countdown-overlay { z-index: 80; background: rgba(4, 7, 15, 0.65); }
     #pvp-countdown-text {
         font-size: 84px; font-weight: 900; color: #7efeff;
         text-shadow: 0 0 28px rgba(56, 242, 255, 0.9), 0 6px 20px #000;
@@ -888,7 +897,7 @@
                 </button>
             </nav>
 
-            <button class="patch-note-link" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('patchnotes')">패치 노트 2.7 ↗</button>
+            <button class="patch-note-link" onmouseenter="window.SFX && SFX.hover()" onclick="openClientModal('patchnotes')">패치 노트 3.1 ↗</button>
         </aside>
 
         <!-- 중앙 SVG TETRIS 히어로 -->
@@ -977,7 +986,7 @@
                     <text x="0" y="3.2" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#c058d8">R</text>
                 </g>
             </svg>
-            <div class="hero-caption">🔬 과학 퀴즈 · 15단계 랭크(이터널) · ⚔️ 1:1 PvP 방 코드 대전</div>
+            <div class="hero-caption">🏆 시즌 3 랭크 1:1 대전 · 티어 격차 LP &amp; 강등 · ⚔️ 실시간 PvP</div>
         </section>
 
         <!-- 우측 패널 -->
@@ -1032,6 +1041,7 @@
                 </div>
 
                 <div class="tft-mode-card" id="mode-card-ranked" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('ranked')">
+                    <span class="ranked-v3-badge">1:1 승급·강등</span>
                     <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #f59e0b 0%, #3b2d63 55%, #11152b 100%);">
                         <div class="mode-card-art-emoji">🐧</div>
                     </div>
@@ -1043,7 +1053,7 @@
                 </div>
 
                 <div class="tft-mode-card pvp-card-accent" id="mode-card-pvp" onmouseenter="window.SFX && SFX.hover()" onclick="selectGameMode('pvp')">
-                    <span class="pvp-new-badge">NEW · 방 코드</span>
+                    <span class="pvp-new-badge">친선 · 방 코드</span>
                     <div class="mode-card-art" style="background:radial-gradient(circle at 50% 35%, #fb7185 0%, #9f1239 52%, #1a0b1e 100%);">
                         <div class="mode-card-art-emoji">🥊</div>
                     </div>
@@ -1083,14 +1093,14 @@
 
         <div class="mode-select-bottom">
             <div class="mode-select-info">
-                <b id="mode-detail-title">🏆 랭크 게임</b>
-                <span id="mode-detail-desc">점수에 따라 LP와 15단계 티어(아이언→이터널)가 상승하며 TOP 5 순위표에 기록됩니다.</span>
+                <b id="mode-detail-title">🏆 랭크 게임 (1:1 티어 대전)</b>
+                <span id="mode-detail-desc">실제 유저 또는 내 티어에 맞는 AI와 1:1 대결! 상위 티어 격파 시 대량 LP 획득, 하위 티어에게 패배 시 즉시 강등됩니다.</span>
             </div>
             <button class="tft-play-btn" onmouseenter="window.SFX && SFX.playHover()" onclick="launchGameFromLobby()" aria-label="게임 시작">
                 <div class="tft-play-recess">
                     <div class="tft-play-chevron-rim">
                         <div class="tft-play-chevron-fill">
-                            <span class="tft-play-label" id="mode-launch-label">게임 시작</span>
+                            <span class="tft-play-label" id="mode-launch-label">랭크 매칭</span>
                         </div>
                     </div>
                 </div>
@@ -1159,7 +1169,7 @@
 </div>
 
 <!-- =========================================================
-     [화면 4] 인게임 테트리스 화면 (솔로 & PvP 공용)
+     [화면 4] 인게임 테트리스 화면 (솔로 / 랭크 1:1 / PvP 공용)
 ========================================================= -->
 <div id="game-screen" class="screen">
     <div id="top-bar">
@@ -1169,7 +1179,7 @@
         <div class="top-stat">LEVEL<b id="level-txt">1</b></div>
         <div class="top-stat">LINES<b id="lines-txt">0</b></div>
         <div class="top-stat">🪙 COIN<b id="coin-txt">0</b></div>
-        <div class="top-stat">🔬 QUIZ<b id="quiz-progress-txt">3줄</b></div>
+        <div class="top-stat">🔬 QUIZ<b id="quiz-progress-txt">4줄</b></div>
     </div>
 
     <div id="main-area">
@@ -1188,14 +1198,14 @@
         </div>
 
         <div id="board-wrap">
-            <!-- PvP 수신 방해 줄 경고 게이지 -->
+            <!-- PvP/랭크 수신 방해 줄 경고 게이지 -->
             <div id="pvp-garbage-gauge" title="수신 대기 방해 줄">
                 <div id="pvp-garbage-fill"></div>
             </div>
             <canvas id="board"></canvas>
         </div>
 
-        <!-- PvP 상대방 실시간 보드 패널 -->
+        <!-- PvP/랭크 상대방 실시간 보드 패널 -->
         <div id="pvp-opponent-panel">
             <div class="opp-header">
                 <div class="opp-avatar" id="opp-avatar">🤖</div>
@@ -1227,11 +1237,95 @@
 <!-- =========================================================
      공용 모달 / 오버레이 모음
 ========================================================= -->
-<!-- PvP 방 코드 생성 / 참가 로비 오버레이 -->
+<!-- [신규] 랭크 게임 1:1 매칭 로비 오버레이 (실제 유저 큐 + 방 코드 + 티어 맞춤 AI) -->
+<div id="ranked-lobby-overlay" class="overlay-layer">
+    <div class="modal-card" style="max-width:450px;">
+        <div class="modal-head">
+            <h2>🏆 랭크 게임 1:1 매칭</h2>
+            <button class="modal-close-btn" onclick="PvP.closeLobby()">✕</button>
+        </div>
+        <div class="modal-body nice-scroll">
+            <div class="pvp-tab-bar" id="ranked-tab-bar">
+                <button class="pvp-tab-btn active" id="ranked-tab-auto" onclick="PvP.switchRankedTab('auto')">⚡ 랭크 자동 매칭</button>
+                <button class="pvp-tab-btn" id="ranked-tab-code" onclick="PvP.switchRankedTab('code')">🔑 코드 랭크전</button>
+            </div>
+
+            <!-- 자동 매칭 뷰 (실제 유저 탐색 → 티어 맞춤 AI) -->
+            <div id="ranked-view-auto">
+                <div class="c-row" style="margin-bottom:12px;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span id="ranked-my-emblem"></span>
+                        <div class="c-row-info">
+                            <b id="ranked-my-info">플레이어 · 아이언</b>
+                            <span id="ranked-my-lp-info">0 LP · 다음 승급까지 100 LP</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pvp-status-line" id="ranked-queue-status">
+                    실제 랭크 유저를 우선 탐색하며, 대기자가 없으면 내 티어에 맞는 AI 라이벌과 매칭됩니다.
+                </div>
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <button class="big-btn gold" id="ranked-find-btn" style="width:100%;" onclick="PvP.startRankedAutoQueue()">⚔️ 랭크 대전 찾기 (유저 우선)</button>
+                    <button class="big-btn secondary" id="ranked-ai-now-btn" style="width:100%;" onclick="PvP.matchTierAiNow()">🤖 내 티어 맞춤 AI와 즉시 대전</button>
+                </div>
+            </div>
+
+            <!-- 방 코드 랭크전 뷰 (실제 지인과 티어를 건 1:1) -->
+            <div id="ranked-view-code" style="display:none;">
+                <div style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+                    지인과 공식 <b>랭크 1:1 대전</b>을 진행할 수 있습니다. 승패 및 티어 격차에 따라 실제 LP와 승급/강등이 반영됩니다.
+                </div>
+                <div class="pvp-code-box">
+                    <span class="pvp-code-text" id="ranked-room-code-display">------</span>
+                    <button class="shop-buy-btn" onclick="PvP.copyRoomCode()">📋 복사</button>
+                </div>
+                <div class="pvp-status-line" id="ranked-code-status">⏳ 랭크 방을 생성하는 중...</div>
+                <div style="display:flex; gap:8px; margin-bottom:8px;">
+                    <input type="text" id="ranked-join-input" class="text-input" maxlength="6" placeholder="상대 코드 6자리"
+                           style="text-transform:uppercase; letter-spacing:3px; font-family:'Courier New', monospace; font-size:16px; text-align:center;">
+                    <button class="big-btn gold" style="border-radius:10px; padding:10px 18px; flex-shrink:0;" onclick="PvP.joinRankedCode()">입장</button>
+                </div>
+            </div>
+
+            <!-- 매칭 완료 VS 배너 & LP 리스크/보상 안내 -->
+            <div id="ranked-connected-view" style="display:none;">
+                <div class="pvp-vs-banner">
+                    <div class="pvp-player-card">
+                        <div class="av" id="rk-me-av">🧩</div>
+                        <div class="nm" id="rk-me-nm">나</div>
+                        <div class="tr" id="rk-me-tr">아이언</div>
+                    </div>
+                    <div class="pvp-vs-badge">VS</div>
+                    <div class="pvp-player-card">
+                        <div class="av" id="rk-opp-av">🤖</div>
+                        <div class="nm" id="rk-opp-nm">라이벌</div>
+                        <div class="tr" id="rk-opp-tr">아이언</div>
+                    </div>
+                </div>
+                <div class="ranked-stakes-box" id="ranked-stakes-box">
+                    <div class="stake-pill win" id="stake-win-pill">승리 시<br>+35 LP</div>
+                    <div class="stake-pill lose" id="stake-lose-pill">패배 시<br>-25 LP</div>
+                </div>
+                <div class="pvp-status-line" id="ranked-ready-status">✅ 상대가 매칭되었습니다!</div>
+                <button class="big-btn gold" id="ranked-start-match-btn" style="width:100%;" onclick="PvP.confirmRankedStart()">⚔️ 랭크 대전 시작!</button>
+            </div>
+
+            <!-- 랭크 LP & 강등 규칙 안내 -->
+            <div class="c-row" style="margin-top:12px;">
+                <div class="c-row-info">
+                    <b>🏆 랭크 LP 변동 &amp; 강등 규칙</b>
+                    <span>• <b>상위 티어 격파</b>: 기본 +35 LP + 티어 차이 1단계당 <b>+25 LP</b> 추가 획득!<br>• <b>일반 패배</b>: 동일/상위 티어에게 패배해도 <b>-15 ~ -25 LP</b> 하락 (기준 미만 시 강등)<br>• <b>하위 티어에게 패배</b>: 내가 더 높은 티어였다면 <b>대폭 LP 하락(-60 LP 이상) + 즉시 강등</b>!</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 친선 PvP 방 코드 생성 / 참가 로비 오버레이 -->
 <div id="pvp-lobby-overlay" class="overlay-layer">
     <div class="modal-card" style="max-width:440px;">
         <div class="modal-head">
-            <h2>🥊 1:1 PvP 방 코드 대전</h2>
+            <h2>🥊 1:1 PvP 친선 방 코드 대전</h2>
             <button class="modal-close-btn" onclick="PvP.closeLobby()">✕</button>
         </div>
         <div class="modal-body nice-scroll">
@@ -1240,10 +1334,9 @@
                 <button class="pvp-tab-btn" id="pvp-tab-join" onclick="PvP.switchTab('join')">🔑 코드로 참가</button>
             </div>
 
-            <!-- 방 만들기 뷰 -->
             <div id="pvp-view-create">
                 <div style="font-size:12px; color:#cbd5e1; line-height:1.5;">
-                    방 코드를 생성해 친구에게 공유하세요. 상대방이 코드를 입력하면 실시간 1:1 대전이 연결됩니다.
+                    방 코드를 생성해 친구에게 공유하세요. 티어 변동 부담 없이 실시간 1:1 친선 대전을 즐길 수 있습니다.
                 </div>
                 <div class="pvp-code-box">
                     <span class="pvp-code-text" id="pvp-room-code-display">------</span>
@@ -1252,7 +1345,6 @@
                 <div class="pvp-status-line" id="pvp-create-status">⏳ 방을 생성하는 중...</div>
             </div>
 
-            <!-- 코드로 참가 뷰 -->
             <div id="pvp-view-join" style="display:none;">
                 <div style="font-size:12px; color:#cbd5e1; line-height:1.5; margin-bottom:10px;">
                     호스트에게 전달받은 6자리 방 코드를 입력해 입장하세요.
@@ -1265,7 +1357,6 @@
                 <div class="pvp-status-line" id="pvp-join-status">방 코드를 입력하고 입장을 눌러주세요.</div>
             </div>
 
-            <!-- 연결 완료 VS 배너 -->
             <div id="pvp-connected-view" style="display:none;">
                 <div class="pvp-vs-banner">
                     <div class="pvp-player-card">
@@ -1286,19 +1377,18 @@
                 </div>
             </div>
 
-            <!-- PvP 규칙 안내 & 솔로 AI 테스트 버튼 -->
             <div class="c-row" style="margin-top:12px;">
                 <div class="c-row-info">
-                    <b>⚔️ PvP 공격 규칙</b>
-                    <span>• 2줄→1줄 / 3줄→2줄 / 테트리스(4줄)→4줄 방해 줄 공격!<br>• 4줄 누적 시 출제되는 과학 퀴즈 정답 시 <b>+2줄 공격</b> &amp; 내 방해 줄 상쇄!<br>• PvP 승리 시 랭크 보너스 <b>+300 LP</b> &amp; 배틀패스 XP 지급!</span>
+                    <b>⚔️ PvP 공격 규칙 (친선전)</b>
+                    <span>• 2줄→1줄 / 3줄→2줄 / 테트리스(4줄)→4줄 방해 줄 공격!<br>• 4줄 누적 시 출제되는 과학 퀴즈 정답 시 <b>+2줄 공격</b> &amp; 내 방해 줄 상쇄!<br>• 친선전은 티어 LP에 영향을 주지 않으며 배틀패스 XP가 지급됩니다.</span>
                 </div>
             </div>
-            <button class="big-btn secondary" id="pvp-bot-btn" style="width:100%; margin-top:4px;" onclick="PvP.startBotPractice()">🤖 AI 봇과 PvP 연습 대전 (즉시 시작)</button>
+            <button class="big-btn secondary" id="pvp-bot-btn" style="width:100%; margin-top:4px;" onclick="PvP.startBotPractice()">🤖 AI 봇과 친선 연습 대전 (즉시 시작)</button>
         </div>
     </div>
 </div>
 
-<!-- PvP 카운트다운 오버레이 -->
+<!-- PvP/랭크 카운트다운 오버레이 -->
 <div id="pvp-countdown-overlay" class="overlay-layer">
     <div id="pvp-countdown-text">3</div>
 </div>
@@ -1338,7 +1428,7 @@
     <div class="modal-card" style="max-width:340px;">
         <div class="modal-head"><h2>⏸ 메뉴</h2></div>
         <div class="modal-body" style="text-align:center;">
-            <p id="pause-desc" style="color:#cbd5e1; font-size:13px; margin-bottom:18px;">게임을 계속 진행하시겠습니까?</p>
+            <p id="pause-desc" style="color:#cbd5e1; font-size:13px; margin-bottom:18px; line-height:1.5;">게임을 계속 진행하시겠습니까?</p>
             <div style="display:flex; flex-direction:column; gap:10px;">
                 <button class="big-btn" onclick="resumeFromPause()">▶ 계속하기</button>
                 <button class="big-btn secondary" id="pause-restart-btn" onclick="restartCurrentMatch()">🔄 다시 시작</button>
@@ -1382,10 +1472,10 @@
 
 <!-- 인게임 게임 오버 오버레이 -->
 <div id="gameover-overlay" class="overlay-layer">
-    <div class="modal-card" style="max-width:400px;">
+    <div class="modal-card" style="max-width:420px;">
         <div class="modal-head"><h2 id="gameover-title">💥 게임 오버</h2></div>
         <div class="modal-body" style="text-align:center;">
-            <div id="gameover-summary" style="font-size:13px; color:#e2e8f0; line-height:1.6; margin-bottom:14px;"></div>
+            <div id="gameover-summary" style="font-size:13px; color:#e2e8f0; line-height:1.65; margin-bottom:14px;"></div>
             <div style="display:flex; gap:10px; justify-content:center;">
                 <button class="big-btn" id="gameover-retry-btn" onclick="handleGameOverRetry()">🔄 다시 도전</button>
                 <button class="big-btn secondary" onclick="returnToLobby()">🏠 로비로</button>
@@ -1446,11 +1536,8 @@ const AudioEngine = (() => {
             ctx = new AC();
 
             const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -14;
-            comp.knee.value = 18;
-            comp.ratio.value = 6;
-            comp.attack.value = 0.003;
-            comp.release.value = 0.18;
+            comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 6;
+            comp.attack.value = 0.003; comp.release.value = 0.18;
             comp.connect(ctx.destination);
 
             sfxMaster = ctx.createGain();
@@ -1461,8 +1548,7 @@ const AudioEngine = (() => {
             reverbNode.buffer = createImpulseResponse(ctx, 1.55, 2.9);
 
             const reverbTone = ctx.createBiquadFilter();
-            reverbTone.type = 'lowpass';
-            reverbTone.frequency.value = 3400;
+            reverbTone.type = 'lowpass'; reverbTone.frequency.value = 3400;
 
             sfxReverbSend = ctx.createGain();
             sfxReverbSend.gain.value = 0.42;
@@ -1512,161 +1598,101 @@ const AudioEngine = (() => {
 
     function subPunch({ freq = 135, freqEnd = 34, dur = 0.2, vol = 0.32, delay = 0, drive = 'soft', wet = 0.12 }) {
         if (!sfxOn()) return;
-        const c = getCtx();
-        if (!c) return;
+        const c = getCtx(); if (!c) return;
         const t = c.currentTime + delay;
-
         const osc = c.createOscillator();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, t);
         osc.frequency.exponentialRampToValueAtTime(Math.max(18, freqEnd), t + dur);
-
         const gain = c.createGain();
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(vol, t + 0.004);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
         const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(drive === 'hard' ? 420 : 280, t);
-
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(drive === 'hard' ? 420 : 280, t);
         if (drive) {
             const shaper = c.createWaveShaper();
             shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
             shaper.oversample = '2x';
-            osc.connect(shaper);
-            shaper.connect(lp);
-        } else {
-            osc.connect(lp);
-        }
-        lp.connect(gain);
-        connectOut(gain, wet);
-
-        osc.start(t);
-        osc.stop(t + dur + 0.03);
+            osc.connect(shaper); shaper.connect(lp);
+        } else osc.connect(lp);
+        lp.connect(gain); connectOut(gain, wet);
+        osc.start(t); osc.stop(t + dur + 0.03);
     }
 
     function foleyNoise({ pink = false, dur = 0.05, vol = 0.16, delay = 0, attack = 0.002, filterType = 'bandpass', freq = 3200, freqEnd = null, q = 2.0, drive = null, wet = 0 }) {
         if (!sfxOn()) return;
-        const c = getCtx();
-        if (!c) return;
-        const buf = pink ? pinkNoiseBuf : whiteNoiseBuf;
-        if (!buf) return;
+        const c = getCtx(); if (!c) return;
+        const buf = pink ? pinkNoiseBuf : whiteNoiseBuf; if (!buf) return;
         const t = c.currentTime + delay;
-
-        const src = c.createBufferSource();
-        src.buffer = buf;
+        const src = c.createBufferSource(); src.buffer = buf;
         const startOffset = Math.random() * Math.max(0.05, buf.duration - dur - 0.1);
-
         const filt = c.createBiquadFilter();
-        filt.type = filterType;
-        filt.frequency.setValueAtTime(freq, t);
+        filt.type = filterType; filt.frequency.setValueAtTime(freq, t);
         if (freqEnd !== null) filt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t + dur);
         filt.Q.setValueAtTime(q, t);
-
         const gain = c.createGain();
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.45));
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
         if (drive) {
             const shaper = c.createWaveShaper();
             shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
-            src.connect(filt);
-            filt.connect(shaper);
-            shaper.connect(gain);
-        } else {
-            src.connect(filt);
-            filt.connect(gain);
-        }
+            src.connect(filt); filt.connect(shaper); shaper.connect(gain);
+        } else { src.connect(filt); filt.connect(gain); }
         connectOut(gain, wet);
-
         src.start(t, startOffset, dur + 0.03);
     }
 
     function metalFM({ freq = 420, ratio = 1.414, modIndex = 2.6, dur = 0.18, vol = 0.11, delay = 0, freqEnd = null, filterType = 'bandpass', filterFreq = 2200, q = 1.8, wet = 0.25 }) {
         if (!sfxOn()) return;
-        const c = getCtx();
-        if (!c) return;
+        const c = getCtx(); if (!c) return;
         const t = c.currentTime + delay;
-
-        const carrier = c.createOscillator();
-        const mod = c.createOscillator();
-        const modGain = c.createGain();
-        const filt = c.createBiquadFilter();
-        const gain = c.createGain();
-
-        carrier.type = 'sine';
-        mod.type = 'triangle';
-
+        const carrier = c.createOscillator(), mod = c.createOscillator();
+        const modGain = c.createGain(), filt = c.createBiquadFilter(), gain = c.createGain();
+        carrier.type = 'sine'; mod.type = 'triangle';
         carrier.frequency.setValueAtTime(freq, t);
         mod.frequency.setValueAtTime(freq * ratio, t);
         if (freqEnd !== null) {
             carrier.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), t + dur);
             mod.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd * ratio), t + dur);
         }
-
         modGain.gain.setValueAtTime(freq * modIndex, t);
         modGain.gain.exponentialRampToValueAtTime(Math.max(1, freq * 0.08), t + dur);
-
-        filt.type = filterType;
-        filt.frequency.setValueAtTime(filterFreq, t);
-        filt.Q.setValueAtTime(q, t);
-
+        filt.type = filterType; filt.frequency.setValueAtTime(filterFreq, t); filt.Q.setValueAtTime(q, t);
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(vol, t + 0.002);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-        mod.connect(modGain);
-        modGain.connect(carrier.frequency);
-        carrier.connect(filt);
-        filt.connect(gain);
-        connectOut(gain, wet);
-
-        mod.start(t);
-        carrier.start(t);
-        mod.stop(t + dur + 0.03);
-        carrier.stop(t + dur + 0.03);
+        mod.connect(modGain); modGain.connect(carrier.frequency);
+        carrier.connect(filt); filt.connect(gain); connectOut(gain, wet);
+        mod.start(t); carrier.start(t); mod.stop(t + dur + 0.03); carrier.stop(t + dur + 0.03);
     }
 
     function darkBrass({ freq = 146.83, freqEnd = null, dur = 0.45, vol = 0.12, delay = 0, filterFreq = 950, drive = 'soft', wet = 0.35 }) {
         if (!sfxOn()) return;
-        const c = getCtx();
-        if (!c) return;
+        const c = getCtx(); if (!c) return;
         const t = c.currentTime + delay;
-
         [-7, 7].forEach(det => {
             const osc = c.createOscillator();
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(freq, t);
-            osc.detune.setValueAtTime(det, t);
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq, t); osc.detune.setValueAtTime(det, t);
             if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), t + dur);
-
             const filt = c.createBiquadFilter();
             filt.type = 'lowpass';
             filt.frequency.setValueAtTime(filterFreq * 0.45, t);
             filt.frequency.exponentialRampToValueAtTime(filterFreq, t + Math.min(0.08, dur * 0.3));
             filt.frequency.exponentialRampToValueAtTime(Math.max(140, filterFreq * 0.3), t + dur);
             filt.Q.value = 1.6;
-
             const gain = c.createGain();
             gain.gain.setValueAtTime(0.0001, t);
             gain.gain.linearRampToValueAtTime(vol * 0.5, t + Math.min(0.035, dur * 0.2));
             gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
             if (drive) {
                 const shaper = c.createWaveShaper();
                 shaper.curve = drive === 'hard' ? distCurveHard : distCurveSoft;
-                osc.connect(shaper);
-                shaper.connect(filt);
-            } else {
-                osc.connect(filt);
-            }
-            filt.connect(gain);
-            connectOut(gain, wet);
-
-            osc.start(t);
-            osc.stop(t + dur + 0.04);
+                osc.connect(shaper); shaper.connect(filt);
+            } else osc.connect(filt);
+            filt.connect(gain); connectOut(gain, wet);
+            osc.start(t); osc.stop(t + dur + 0.04);
         });
     }
 
@@ -1688,48 +1714,15 @@ const AudioEngine = (() => {
         },
         playClick() {
             if (!sfxOn()) return;
-            const c = getCtx();
-            if (!c) return;
+            const c = getCtx(); if (!c) return;
             const t = c.currentTime;
-
             foleyNoise({ pink: false, dur: 0.026, vol: 0.24, attack: 0.001, filterType: 'bandpass', freq: 4400, freqEnd: 6800, q: 0.9, wet: 0.14 });
             foleyNoise({ pink: false, dur: 0.018, vol: 0.18, attack: 0.001, filterType: 'highpass', freq: 2600, wet: 0.1 });
-            const snapOsc = c.createOscillator();
-            const snapGain = c.createGain();
-            snapOsc.type = 'triangle';
-            snapOsc.frequency.setValueAtTime(1800, t);
-            snapOsc.frequency.exponentialRampToValueAtTime(320, t + 0.022);
-            snapGain.gain.setValueAtTime(0.0001, t);
-            snapGain.gain.linearRampToValueAtTime(0.26, t + 0.0015);
-            snapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
-            snapOsc.connect(snapGain);
-            connectOut(snapGain, 0.08);
-            snapOsc.start(t);
-            snapOsc.stop(t + 0.03);
-
+            const snapOsc = c.createOscillator(), snapGain = c.createGain();
+            snapOsc.type = 'triangle'; snapOsc.frequency.setValueAtTime(1800, t); snapOsc.frequency.exponentialRampToValueAtTime(320, t + 0.022);
+            snapGain.gain.setValueAtTime(0.0001, t); snapGain.gain.linearRampToValueAtTime(0.26, t + 0.0015); snapGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.024);
+            snapOsc.connect(snapGain); connectOut(snapGain, 0.08); snapOsc.start(t); snapOsc.stop(t + 0.03);
             subPunch({ freq: 155, freqEnd: 52, dur: 0.16, vol: 0.36, drive: 'soft', wet: 0.18 });
-            const bodyOsc = c.createOscillator();
-            const bodyShaper = c.createWaveShaper();
-            const bodyLp = c.createBiquadFilter();
-            const bodyGain = c.createGain();
-            bodyOsc.type = 'triangle';
-            bodyOsc.frequency.setValueAtTime(155, t);
-            bodyOsc.frequency.exponentialRampToValueAtTime(52, t + 0.16);
-            bodyShaper.curve = distCurveSoft;
-            bodyShaper.oversample = '2x';
-            bodyLp.type = 'lowpass';
-            bodyLp.frequency.setValueAtTime(540, t);
-            bodyLp.frequency.exponentialRampToValueAtTime(190, t + 0.16);
-            bodyGain.gain.setValueAtTime(0.0001, t);
-            bodyGain.gain.linearRampToValueAtTime(0.22, t + 0.004);
-            bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.165);
-            bodyOsc.connect(bodyShaper);
-            bodyShaper.connect(bodyLp);
-            bodyLp.connect(bodyGain);
-            connectOut(bodyGain, 0.16);
-            bodyOsc.start(t);
-            bodyOsc.stop(t + 0.18);
-
             foleyNoise({ pink: false, dur: 0.18, vol: 0.14, attack: 0.006, filterType: 'bandpass', freq: 4200, freqEnd: 5500, q: 4.0, wet: 0.42 });
             metalFM({ freq: 880,  ratio: 1.414, modIndex: 2.3, dur: 0.44, vol: 0.095, delay: 0.008, filterType: 'bandpass', filterFreq: 2400, q: 1.8, wet: 0.62 });
             metalFM({ freq: 1046, ratio: 2.76,  modIndex: 1.9, dur: 0.46, vol: 0.072, delay: 0.016, filterType: 'highpass', filterFreq: 1900, q: 1.2, wet: 0.66 });
@@ -1762,7 +1755,6 @@ const AudioEngine = (() => {
             foleyNoise({ pink: true, dur: 0.11, vol: 0.16, filterType: 'bandpass', freq: 650 * p, freqEnd: 1650 * p, q: 1.5, drive: 'soft', wet: 0.18 });
             subPunch({ freq: 122 * p, freqEnd: 40, dur: 0.13, vol: 0.26, delay: 0.02, drive: 'soft', wet: 0.16 });
             metalFM({ freq: 520 * p, ratio: 1.414, modIndex: 2.8, dur: 0.14, vol: 0.09, delay: 0.025, filterType: 'bandpass', filterFreq: 2100, wet: 0.28 });
-            foleyNoise({ pink: false, dur: 0.018, vol: 0.13, delay: 0.028, filterType: 'highpass', freq: 3400, wet: 0.12 });
         },
         equip() {
             subPunch({ freq: 125, freqEnd: 48, dur: 0.08, vol: 0.2, drive: 'soft', wet: 0.08 });
@@ -1796,7 +1788,6 @@ const AudioEngine = (() => {
         },
         rotate() {
             foleyNoise({ pink: false, dur: 0.014, vol: 0.12, filterType: 'bandpass', freq: 4600, q: 3.2, wet: 0.04 });
-            foleyNoise({ pink: false, dur: 0.018, vol: 0.09, delay: 0.014, filterType: 'bandpass', freq: 2900, q: 2.4, wet: 0.05 });
             metalFM({ freq: 860, freqEnd: 1180, ratio: 2.76, modIndex: 2.2, dur: 0.045, vol: 0.06, filterType: 'highpass', filterFreq: 1600, wet: 0.08 });
         },
         softDrop() {
@@ -1804,33 +1795,7 @@ const AudioEngine = (() => {
             subPunch({ freq: 135, freqEnd: 58, dur: 0.032, vol: 0.15, drive: null, wet: 0 });
         },
         lock() {
-            if (!sfxOn()) return;
-            const c = getCtx();
-            if (!c) return;
-            const t = c.currentTime;
-
             subPunch({ freq: 190, freqEnd: 55, dur: 0.11, vol: 0.36, drive: 'soft', wet: 0.1 });
-            const bodyOsc = c.createOscillator();
-            const bodyShaper = c.createWaveShaper();
-            const bodyLp = c.createBiquadFilter();
-            const bodyGain = c.createGain();
-            bodyOsc.type = 'triangle';
-            bodyOsc.frequency.setValueAtTime(190, t);
-            bodyOsc.frequency.exponentialRampToValueAtTime(55, t + 0.095);
-            bodyShaper.curve = distCurveSoft;
-            bodyShaper.oversample = '2x';
-            bodyLp.type = 'lowpass';
-            bodyLp.frequency.setValueAtTime(620, t);
-            bodyGain.gain.setValueAtTime(0.0001, t);
-            bodyGain.gain.linearRampToValueAtTime(0.22, t + 0.003);
-            bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-            bodyOsc.connect(bodyShaper);
-            bodyShaper.connect(bodyLp);
-            bodyLp.connect(bodyGain);
-            connectOut(bodyGain, 0.08);
-            bodyOsc.start(t);
-            bodyOsc.stop(t + 0.115);
-
             metalFM({ freq: 1800, freqEnd: 1120, ratio: 2.76, modIndex: 1.9, dur: 0.038, vol: 0.12, filterType: 'bandpass', filterFreq: 2100, q: 2.2, wet: 0.12 });
             foleyNoise({ pink: true, dur: 0.042, vol: 0.18, filterType: 'bandpass', freq: 1450, freqEnd: 480, q: 1.3, drive: 'soft', wet: 0.08 });
         },
@@ -1838,12 +1803,10 @@ const AudioEngine = (() => {
             subPunch({ freq: 135, freqEnd: 32, dur: 0.22, vol: 0.46, drive: 'hard', wet: 0.22 });
             metalFM({ freq: 2400, freqEnd: 980, ratio: 2.76, modIndex: 2.5, dur: 0.055, vol: 0.14, filterType: 'highpass', filterFreq: 1800, wet: 0.18 });
             foleyNoise({ pink: false, dur: 0.045, vol: 0.26, filterType: 'bandpass', freq: 2400, freqEnd: 620, q: 1.2, drive: 'soft', wet: 0.2 });
-            foleyNoise({ pink: true, dur: 0.11, vol: 0.2, filterType: 'lowpass', freq: 950, freqEnd: 150, wet: 0.16 });
         },
         hold() {
             foleyNoise({ pink: true, dur: 0.095, vol: 0.13, filterType: 'bandpass', freq: 720, freqEnd: 2800, q: 2.4, wet: 0.14 });
             metalFM({ freq: 690, ratio: 1.414, modIndex: 2.3, dur: 0.085, vol: 0.075, delay: 0.035, filterType: 'bandpass', filterFreq: 2300, wet: 0.18 });
-            foleyNoise({ pink: false, dur: 0.015, vol: 0.1, delay: 0.038, filterType: 'highpass', freq: 3800 });
         },
         boom(boomId, cnt = 1) {
             const mult = 1 + (Math.min(4, Math.max(1, cnt)) - 1) * 0.16;
@@ -1851,28 +1814,22 @@ const AudioEngine = (() => {
                 subPunch({ freq: 155, freqEnd: 36, dur: 0.24, vol: 0.34 * mult, drive: 'hard', wet: 0.25 });
                 foleyNoise({ pink: false, dur: 0.19, vol: 0.22, filterType: 'bandpass', freq: 4800, freqEnd: 950, q: 1.4, drive: 'hard', wet: 0.32 });
                 metalFM({ freq: 1050, freqEnd: 78, ratio: 2.76, modIndex: 4.5, dur: 0.18, vol: 0.13, filterType: 'bandpass', filterFreq: 2800, wet: 0.35 });
-                if (cnt >= 2) foleyNoise({ pink: false, dur: 0.12, vol: 0.18, delay: 0.07, filterType: 'highpass', freq: 3600, drive: 'hard', wet: 0.38 });
             } else if (boomId === 'fire') {
                 subPunch({ freq: 118, freqEnd: 26, dur: 0.38, vol: 0.42 * mult, drive: 'hard', wet: 0.38 });
                 foleyNoise({ pink: true, dur: 0.42, vol: 0.28 * mult, attack: 0.008, filterType: 'bandpass', freq: 1550, freqEnd: 170, q: 0.9, drive: 'hard', wet: 0.45 });
-                foleyNoise({ pink: false, dur: 0.24, vol: 0.14, delay: 0.04, filterType: 'bandpass', freq: 2600, freqEnd: 600, q: 1.2, wet: 0.32 });
                 darkBrass({ freq: 88, freqEnd: 52, dur: 0.34, vol: 0.14, filterFreq: 680, drive: 'hard', wet: 0.35 });
             } else if (boomId === 'galaxy') {
                 foleyNoise({ pink: true, dur: 0.22, vol: 0.17, attack: 0.09, filterType: 'bandpass', freq: 260, freqEnd: 2400, q: 2.5, wet: 0.55 });
                 subPunch({ freq: 94, freqEnd: 24, dur: 0.42, vol: 0.36 * mult, delay: 0.04, drive: 'soft', wet: 0.48 });
                 metalFM({ freq: 540, freqEnd: 380, ratio: 1.414, modIndex: 3.4, dur: 0.48, vol: 0.11, delay: 0.05, filterType: 'bandpass', filterFreq: 1900, wet: 0.68 });
-                metalFM({ freq: 1280, ratio: 2.76, modIndex: 2.2, dur: 0.42, vol: 0.07, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.72 });
             } else if (boomId === 'mythic_dragon') {
                 subPunch({ freq: 145, freqEnd: 24, dur: 0.52, vol: 0.46 * mult, drive: 'hard', wet: 0.48 });
                 darkBrass({ freq: 98, freqEnd: 62, dur: 0.54, vol: 0.2, delay: 0.01, filterFreq: 1050, drive: 'hard', wet: 0.55 });
-                darkBrass({ freq: 146.83, freqEnd: 110, dur: 0.46, vol: 0.13, delay: 0.03, filterFreq: 1350, drive: 'soft', wet: 0.55 });
-                foleyNoise({ pink: true, dur: 0.48, vol: 0.26, delay: 0.02, filterType: 'bandpass', freq: 2100, freqEnd: 220, q: 1.1, drive: 'hard', wet: 0.55 });
                 metalFM({ freq: 415, ratio: 1.414, modIndex: 3.8, dur: 0.58, vol: 0.11, delay: 0.03, filterType: 'bandpass', filterFreq: 2100, wet: 0.65 });
             } else {
                 subPunch({ freq: 128, freqEnd: 34, dur: 0.26, vol: 0.34 * mult, drive: 'soft', wet: 0.28 });
                 foleyNoise({ pink: false, dur: 0.14, vol: 0.18, filterType: 'highpass', freq: 2900, wet: 0.35 });
                 metalFM({ freq: 680, ratio: 1.414, modIndex: 3.0, dur: 0.32, vol: 0.11, filterType: 'bandpass', filterFreq: 2400, wet: 0.45 });
-                metalFM({ freq: 1320, ratio: 2.76, modIndex: 2.2, dur: 0.28, vol: 0.075, delay: 0.025, filterType: 'highpass', filterFreq: 2200, wet: 0.5 });
             }
         },
         attack() {
@@ -1883,42 +1840,33 @@ const AudioEngine = (() => {
         garbageIn() {
             subPunch({ freq: 112, freqEnd: 36, dur: 0.24, vol: 0.32, drive: 'hard', wet: 0.24 });
             darkBrass({ freq: 130, freqEnd: 88, dur: 0.22, vol: 0.13, filterFreq: 860, drive: 'hard', wet: 0.28 });
-            foleyNoise({ pink: true, dur: 0.14, vol: 0.18, filterType: 'bandpass', freq: 1600, freqEnd: 420, q: 1.4, wet: 0.2 });
         },
         itemClear() {
             foleyNoise({ pink: false, dur: 0.22, vol: 0.22, attack: 0.004, filterType: 'highpass', freq: 1200, freqEnd: 7600, q: 1.4, wet: 0.42 });
             metalFM({ freq: 1420, freqEnd: 980, ratio: 2.76, modIndex: 3.4, dur: 0.34, vol: 0.12, delay: 0.015, filterType: 'highpass', filterFreq: 1800, wet: 0.52 });
-            subPunch({ freq: 130, freqEnd: 38, dur: 0.18, vol: 0.24, drive: 'soft', wet: 0.22 });
         },
         itemSummon() {
             subPunch({ freq: 162, freqEnd: 29, dur: 0.32, vol: 0.4, drive: 'hard', wet: 0.32 });
-            foleyNoise({ pink: true, dur: 0.12, vol: 0.2, filterType: 'bandpass', freq: 1500, freqEnd: 360, drive: 'soft', wet: 0.25 });
             metalFM({ freq: 580, ratio: 1.414, modIndex: 3.6, dur: 0.48, vol: 0.13, delay: 0.01, filterType: 'bandpass', filterFreq: 2200, wet: 0.55 });
-            metalFM({ freq: 1160, ratio: 2.76, modIndex: 2.4, dur: 0.4, vol: 0.08, delay: 0.02, filterType: 'highpass', filterFreq: 1900, wet: 0.58 });
         },
         itemSlow() {
             subPunch({ freq: 118, freqEnd: 26, dur: 0.58, vol: 0.38, drive: 'soft', wet: 0.45 });
-            foleyNoise({ pink: true, dur: 0.52, vol: 0.19, attack: 0.03, filterType: 'lowpass', freq: 2400, freqEnd: 160, q: 2.2, wet: 0.45 });
             darkBrass({ freq: 165, freqEnd: 55, dur: 0.54, vol: 0.12, filterFreq: 950, drive: 'soft', wet: 0.42 });
         },
         quizOpen() {
-            foleyNoise({ pink: false, dur: 0.016, vol: 0.12, filterType: 'highpass', freq: 3800, wet: 0.2 });
             metalFM({ freq: 1180, ratio: 1.414, modIndex: 2.2, dur: 0.55, vol: 0.11, filterType: 'bandpass', filterFreq: 2300, q: 2.5, wet: 0.62 });
             subPunch({ freq: 95, freqEnd: 46, dur: 0.18, vol: 0.16, drive: null, wet: 0.25 });
         },
         correct() {
             subPunch({ freq: 110, freqEnd: 44, dur: 0.22, vol: 0.22, drive: 'soft', wet: 0.25 });
             darkBrass({ freq: 220, dur: 0.42, vol: 0.13, filterFreq: 1250, drive: null, wet: 0.45 });
-            darkBrass({ freq: 329.63, dur: 0.46, vol: 0.11, delay: 0.05, filterFreq: 1600, drive: null, wet: 0.48 });
             metalFM({ freq: 880, ratio: 1.414, modIndex: 1.8, dur: 0.38, vol: 0.08, delay: 0.07, filterType: 'highpass', filterFreq: 1700, wet: 0.55 });
         },
         wrong() {
             subPunch({ freq: 128, freqEnd: 48, dur: 0.28, vol: 0.32, drive: 'hard', wet: 0.22 });
             metalFM({ freq: 245, freqEnd: 175, ratio: 1.58, modIndex: 4.2, dur: 0.32, vol: 0.14, filterType: 'bandpass', filterFreq: 1250, wet: 0.35 });
-            darkBrass({ freq: 108, freqEnd: 74, dur: 0.3, vol: 0.16, delay: 0.04, filterFreq: 720, drive: 'hard', wet: 0.25 });
         },
         buy() {
-            foleyNoise({ pink: false, dur: 0.018, vol: 0.12, filterType: 'bandpass', freq: 4200, q: 2.5 });
             metalFM({ freq: 1320, ratio: 1.414, modIndex: 2.4, dur: 0.16, vol: 0.095, filterType: 'highpass', filterFreq: 1800, wet: 0.3 });
             metalFM({ freq: 1760, ratio: 2.76, modIndex: 1.8, dur: 0.22, vol: 0.075, delay: 0.055, filterType: 'highpass', filterFreq: 2100, wet: 0.38 });
         },
@@ -1930,22 +1878,24 @@ const AudioEngine = (() => {
         levelUp() {
             subPunch({ freq: 130, freqEnd: 36, dur: 0.3, vol: 0.28, drive: 'soft', wet: 0.35 });
             darkBrass({ freq: 220, dur: 0.44, vol: 0.13, filterFreq: 1400, drive: 'soft', wet: 0.45 });
-            darkBrass({ freq: 329.63, dur: 0.48, vol: 0.12, delay: 0.06, filterFreq: 1850, drive: null, wet: 0.5 });
             metalFM({ freq: 1100, ratio: 2.76, modIndex: 2.0, dur: 0.45, vol: 0.075, delay: 0.08, filterType: 'highpass', filterFreq: 2000, wet: 0.58 });
         },
         rankUp() {
             subPunch({ freq: 142, freqEnd: 28, dur: 0.62, vol: 0.42, drive: 'hard', wet: 0.48 });
-            foleyNoise({ pink: true, dur: 0.32, vol: 0.18, filterType: 'bandpass', freq: 500, freqEnd: 3400, q: 1.4, wet: 0.48 });
             darkBrass({ freq: 146.83, dur: 0.72, vol: 0.18, filterFreq: 1350, drive: 'soft', wet: 0.55 });
             darkBrass({ freq: 220.00, dur: 0.72, vol: 0.15, delay: 0.06, filterFreq: 1750, drive: null, wet: 0.58 });
             darkBrass({ freq: 293.66, dur: 0.76, vol: 0.14, delay: 0.12, filterFreq: 2100, drive: null, wet: 0.62 });
             metalFM({ freq: 880, ratio: 1.414, modIndex: 2.6, dur: 0.75, vol: 0.1, delay: 0.12, filterType: 'bandpass', filterFreq: 2600, wet: 0.68 });
         },
+        demote() {
+            subPunch({ freq: 135, freqEnd: 20, dur: 0.78, vol: 0.46, drive: 'hard', wet: 0.55 });
+            darkBrass({ freq: 130, freqEnd: 58, dur: 0.82, vol: 0.18, delay: 0.02, filterFreq: 760, drive: 'hard', wet: 0.58 });
+            metalFM({ freq: 230, freqEnd: 110, ratio: 1.62, modIndex: 4.5, dur: 0.9, vol: 0.15, delay: 0.05, filterType: 'lowpass', filterFreq: 1100, wet: 0.68 });
+        },
         gameOver() {
             subPunch({ freq: 122, freqEnd: 23, dur: 0.68, vol: 0.4, drive: 'hard', wet: 0.5 });
             metalFM({ freq: 196, freqEnd: 138, ratio: 1.414, modIndex: 3.8, dur: 1.15, vol: 0.14, delay: 0.02, filterType: 'lowpass', filterFreq: 1350, wet: 0.72 });
             darkBrass({ freq: 110, freqEnd: 62, dur: 0.78, vol: 0.15, delay: 0.06, filterFreq: 680, drive: 'soft', wet: 0.55 });
-            foleyNoise({ pink: true, dur: 0.45, vol: 0.14, delay: 0.08, filterType: 'lowpass', freq: 950, freqEnd: 140, wet: 0.48 });
         }
     };
 
@@ -1956,67 +1906,12 @@ const AudioEngine = (() => {
             'E4': 329.63, 'F4': 349.23, 'G#4': 415.30, 'A4': 440.00, 'B4': 493.88,
             'C5': 523.25, 'D5': 587.33, 'E5': 659.25, 'F5': 698.46, 'G5': 783.99, 'G#5': 830.61, 'A5': 880.00
         };
-
-        const SEC_A_LEAD = [
-            'E5',0, 'B4','C5', 'D5',0, 'C5','B4',
-            'A4',0, 'A4','C5', 'E5',0, 'D5','C5',
-            'B4',0, 0,'C5', 'D5',0, 'E5',0,
-            'C5',0, 'A4',0, 'A4',0, -1,0,
-            -1,'D5', 0,'F5', 'A5',0, 'G5','F5',
-            'E5',0, 0,'C5', 'E5',0, 'D5','C5',
-            'B4',0, 'B4','C5', 'D5',0, 'E5',0,
-            'C5',0, 'A4',0, 'A4',0, -1,0
-        ];
-        const SEC_B_LEAD = [
-            'E5',0,0,0, 'C5',0,0,0,
-            'D5',0,0,0, 'B4',0,0,0,
-            'C5',0,0,0, 'A4',0,0,0,
-            'G#4',0,0,0, 'B4',0,-1,0,
-            'E5',0,0,0, 'C5',0,0,0,
-            'D5',0,0,0, 'B4',0,0,0,
-            'C5',0, 'E5',0, 'A5',0,0,0,
-            'G#5',0,0,0,0,0, -1,0
-        ];
-        const SEC_A_HARM = [
-            'B4',0, 'G#4','A4', 'B4',0, 'A4','G#4',
-            'E4',0, 'E4','A4', 'C5',0, 'B4','A4',
-            'G#4',0, 0,'A4', 'B4',0, 'C5',0,
-            'A4',0, 'E4',0, 'E4',0, -1,0,
-            -1,'A4', 0,'D5', 'F5',0, 'E5','D5',
-            'C5',0, 0,'A4', 'C5',0, 'B4','A4',
-            'G#4',0, 'G#4','A4', 'B4',0, 'C5',0,
-            'A4',0, 'E4',0, 'E4',0, -1,0
-        ];
-        const SEC_B_HARM = [
-            'C5',0,0,0, 'A4',0,0,0,
-            'B4',0,0,0, 'G#4',0,0,0,
-            'A4',0,0,0, 'E4',0,0,0,
-            'E4',0,0,0, 'G#4',0,-1,0,
-            'C5',0,0,0, 'A4',0,0,0,
-            'B4',0,0,0, 'G#4',0,0,0,
-            'A4',0, 'C5',0, 'E5',0,0,0,
-            'E5',0,0,0,0,0, -1,0
-        ];
-        const SEC_A_BASS = [
-            'E2','E3','E2','E3','E2','E3','E2','E3',
-            'A2','A3','A2','A3','A2','A3','A2','A3',
-            'G#2','G#3','G#2','G#3','E2','E3','G#2','E2',
-            'A2','A3','A2','A3','A2','B2','C3','D3',
-            'D2','D3','D2','D3','D2','D3','D2','D3',
-            'C2','C3','C2','C3','A2','A3','A2','A3',
-            'G#2','G#3','G#2','G#3','E2','E3','G#2','E2',
-            'A2','A3','A2','A3','A2','A3','A2',-1
-        ];
-        const SEC_B_BASS = [
-            'A2','E3','A2','E3','A2','E3','A2','E3',
-            'G#2','E3','G#2','E3','G#2','E3','G#2','E3',
-            'A2','E3','A2','E3','A2','E3','A2','E3',
-            'G#2','E3','G#2','E3','E2','G#2','B2','E3',
-            'A2','E3','A2','E3','A2','E3','A2','E3',
-            'G#2','E3','G#2','E3','G#2','E3','G#2','E3',
-            'A2','E3','A2','E3','A2','E3','C3','A2',
-            'G#2','E3','G#2','E3','E2','G#2','B2','E3'
-        ];
+        const SEC_A_LEAD = ['E5',0,'B4','C5','D5',0,'C5','B4','A4',0,'A4','C5','E5',0,'D5','C5','B4',0,0,'C5','D5',0,'E5',0,'C5',0,'A4',0,'A4',0,-1,0,-1,'D5',0,'F5','A5',0,'G5','F5','E5',0,0,'C5','E5',0,'D5','C5','B4',0,'B4','C5','D5',0,'E5',0,'C5',0,'A4',0,'A4',0,-1,0];
+        const SEC_B_LEAD = ['E5',0,0,0,'C5',0,0,0,'D5',0,0,0,'B4',0,0,0,'C5',0,0,0,'A4',0,0,0,'G#4',0,0,0,'B4',0,-1,0,'E5',0,0,0,'C5',0,0,0,'D5',0,0,0,'B4',0,0,0,'C5',0,'E5',0,'A5',0,0,0,'G#5',0,0,0,0,0,-1,0];
+        const SEC_A_HARM = ['B4',0,'G#4','A4','B4',0,'A4','G#4','E4',0,'E4','A4','C5',0,'B4','A4','G#4',0,0,'A4','B4',0,'C5',0,'A4',0,'E4',0,'E4',0,-1,0,-1,'A4',0,'D5','F5',0,'E5','D5','C5',0,0,'A4','C5',0,'B4','A4','G#4',0,'G#4','A4','B4',0,'C5',0,'A4',0,'E4',0,'E4',0,-1,0];
+        const SEC_B_HARM = ['C5',0,0,0,'A4',0,0,0,'B4',0,0,0,'G#4',0,0,0,'A4',0,0,0,'E4',0,0,0,'E4',0,0,0,'G#4',0,-1,0,'C5',0,0,0,'A4',0,0,0,'B4',0,0,0,'G#4',0,0,0,'A4',0,'C5',0,'E5',0,0,0,'E5',0,0,0,0,0,-1,0];
+        const SEC_A_BASS = ['E2','E3','E2','E3','E2','E3','E2','E3','A2','A3','A2','A3','A2','A3','A2','A3','G#2','G#3','G#2','G#3','E2','E3','G#2','E2','A2','A3','A2','A3','A2','B2','C3','D3','D2','D3','D2','D3','D2','D3','D2','D3','C2','C3','C2','C3','A2','A3','A2','A3','G#2','G#3','G#2','G#3','E2','E3','G#2','E2','A2','A3','A2','A3','A2','A3','A2',-1];
+        const SEC_B_BASS = ['A2','E3','A2','E3','A2','E3','A2','E3','G#2','E3','G#2','E3','G#2','E3','G#2','E3','A2','E3','A2','E3','A2','E3','A2','E3','G#2','E3','G#2','E3','E2','G#2','B2','E3','A2','E3','A2','E3','A2','E3','A2','E3','G#2','E3','G#2','E3','G#2','E3','G#2','E3','A2','E3','A2','E3','A2','E3','C3','A2','G#2','E3','G#2','E3','E2','G#2','B2','E3'];
 
         const LEAD = [...SEC_A_LEAD, ...SEC_A_LEAD, ...SEC_B_LEAD];
         const HARM = [...SEC_A_HARM, ...SEC_A_HARM, ...SEC_B_HARM];
@@ -2025,48 +1920,22 @@ const AudioEngine = (() => {
 
         const UNIFIED_BGM_GAIN = 0.17;
         const UNIFIED_BGM_FILTER_FREQ = 9000;
-        let bgmTimer = null;
-        let bgmPlaying = false;
-        let bgmSessionId = 0;
-        let bgmMasterGain = null;
-        let bgmFilter = null;
-        let currentScene = 'lobby';
-        let stepIdx = 0;
-        let nextNoteTime = 0;
+        let bgmTimer = null, bgmPlaying = false, bgmSessionId = 0;
+        let bgmMasterGain = null, bgmFilter = null;
+        let currentScene = 'lobby', stepIdx = 0, nextNoteTime = 0;
 
         function ensureBus(c) {
             if (bgmFilter && bgmMasterGain) return;
             bgmFilter = c.createBiquadFilter();
-            bgmFilter.type = 'lowpass';
-            bgmFilter.frequency.value = UNIFIED_BGM_FILTER_FREQ;
-            bgmFilter.Q.value = 0.7;
-
-            bgmMasterGain = c.createGain();
-            bgmMasterGain.gain.value = UNIFIED_BGM_GAIN;
-
-            bgmFilter.connect(bgmMasterGain);
-            bgmMasterGain.connect(c.destination);
-        }
-
-        function updateSceneTone() {
-            const c = getCtx();
-            if (!c || !bgmFilter || !bgmMasterGain) return;
-            const now = c.currentTime;
-            bgmFilter.frequency.cancelScheduledValues(now);
-            bgmFilter.frequency.setValueAtTime(UNIFIED_BGM_FILTER_FREQ, now);
-            bgmMasterGain.gain.cancelScheduledValues(now);
-            bgmMasterGain.gain.setValueAtTime(UNIFIED_BGM_GAIN, now);
-        }
-
-        function setMode(scene = 'lobby') {
-            currentScene = scene || 'lobby';
-            updateSceneTone();
+            bgmFilter.type = 'lowpass'; bgmFilter.frequency.value = UNIFIED_BGM_FILTER_FREQ; bgmFilter.Q.value = 0.7;
+            bgmMasterGain = c.createGain(); bgmMasterGain.gain.value = UNIFIED_BGM_GAIN;
+            bgmFilter.connect(bgmMasterGain); bgmMasterGain.connect(c.destination);
         }
 
         function getStepSec() {
             if (currentScene === 'game' && typeof activeMatchMode !== 'undefined') {
                 if (activeMatchMode === 'speed') return 0.180;
-                if (activeMatchMode === 'pvp') return 0.194;
+                if (activeMatchMode === 'pvp' || activeMatchMode === 'ranked') return 0.194;
             }
             return 0.208;
         }
@@ -2074,116 +1943,73 @@ const AudioEngine = (() => {
         function getHoldSteps(arr, idx) {
             let count = 1;
             for (let k = idx + 1; k < arr.length; k++) {
-                if (arr[k] === 0) count++;
-                else break;
+                if (arr[k] === 0) count++; else break;
             }
             return count;
         }
 
         function triggerChipVoice(c, freq, startTime, durSec, type, vol) {
             if (!bgmFilter) return;
-            const osc = c.createOscillator();
-            const g = c.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, startTime);
-
+            const osc = c.createOscillator(), g = c.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, startTime);
             g.gain.setValueAtTime(0.0001, startTime);
             g.gain.linearRampToValueAtTime(vol, startTime + 0.008);
             g.gain.setValueAtTime(vol * 0.88, startTime + Math.max(0.015, durSec * 0.75));
             g.gain.exponentialRampToValueAtTime(0.0001, startTime + durSec);
-
-            osc.connect(g);
-            g.connect(bgmFilter);
-            osc.start(startTime);
-            osc.stop(startTime + durSec + 0.025);
+            osc.connect(g); g.connect(bgmFilter);
+            osc.start(startTime); osc.stop(startTime + durSec + 0.025);
         }
 
         function scheduleStep(c, time) {
             const stepSec = getStepSec();
-
             const leadNote = LEAD[stepIdx];
             if (typeof leadNote === 'string' && NOTE_FREQ[leadNote]) {
-                const dur = getHoldSteps(LEAD, stepIdx) * stepSec * 0.92;
-                triggerChipVoice(c, NOTE_FREQ[leadNote], time, dur, 'square', 0.13);
+                triggerChipVoice(c, NOTE_FREQ[leadNote], time, getHoldSteps(LEAD, stepIdx) * stepSec * 0.92, 'square', 0.13);
             }
-
             const harmNote = HARM[stepIdx];
             if (typeof harmNote === 'string' && NOTE_FREQ[harmNote]) {
-                const dur = getHoldSteps(HARM, stepIdx) * stepSec * 0.88;
-                triggerChipVoice(c, NOTE_FREQ[harmNote], time, dur, 'square', 0.068);
+                triggerChipVoice(c, NOTE_FREQ[harmNote], time, getHoldSteps(HARM, stepIdx) * stepSec * 0.88, 'square', 0.068);
             }
-
             const bassNote = BASS[stepIdx];
             if (typeof bassNote === 'string' && NOTE_FREQ[bassNote]) {
                 triggerChipVoice(c, NOTE_FREQ[bassNote], time, stepSec * 0.82, 'triangle', 0.22);
             }
-
             stepIdx = (stepIdx + 1) % TOTAL_STEPS;
         }
 
         function stop() {
-            if (bgmTimer !== null) {
-                clearInterval(bgmTimer);
-                bgmTimer = null;
-            }
-            bgmPlaying = false;
-            bgmSessionId++;
-
+            if (bgmTimer !== null) { clearInterval(bgmTimer); bgmTimer = null; }
+            bgmPlaying = false; bgmSessionId++;
             if (bgmMasterGain) {
-                const oldGain = bgmMasterGain;
-                const oldFilter = bgmFilter;
-                bgmMasterGain = null;
-                bgmFilter = null;
+                const oldGain = bgmMasterGain, oldFilter = bgmFilter;
+                bgmMasterGain = null; bgmFilter = null;
                 try {
                     if (ctx) {
                         const now = ctx.currentTime;
                         oldGain.gain.cancelScheduledValues(now);
                         oldGain.gain.setValueAtTime(Math.max(0.0001, oldGain.gain.value), now);
                         oldGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
-                        setTimeout(() => {
-                            try { oldGain.disconnect(); } catch {}
-                            try { if (oldFilter) oldFilter.disconnect(); } catch {}
-                        }, 60);
-                    } else {
-                        oldGain.disconnect();
-                        if (oldFilter) oldFilter.disconnect();
-                    }
+                        setTimeout(() => { try { oldGain.disconnect(); } catch {} try { if (oldFilter) oldFilter.disconnect(); } catch {} }, 60);
+                    } else { oldGain.disconnect(); if (oldFilter) oldFilter.disconnect(); }
                 } catch {}
             }
         }
 
         function start(scene = 'lobby') {
             currentScene = scene || currentScene || 'lobby';
-            if (!bgmOn()) {
-                stop();
-                return;
-            }
-            const c = getCtx();
-            if (!c) return;
-
-            if (bgmPlaying === true && bgmTimer !== null) {
-                updateSceneTone();
-                return;
-            }
-
+            if (!bgmOn()) { stop(); return; }
+            const c = getCtx(); if (!c) return;
+            if (bgmPlaying === true && bgmTimer !== null) return;
             ensureBus(c);
-            updateSceneTone();
-            bgmPlaying = true;
-            bgmSessionId++;
+            bgmPlaying = true; bgmSessionId++;
             const mySession = bgmSessionId;
             nextNoteTime = c.currentTime + 0.05;
-
-            const scheduleAhead = 0.14;
             bgmTimer = setInterval(() => {
                 if (mySession !== bgmSessionId || !bgmPlaying) return;
                 if (!bgmOn()) { stop(); return; }
                 if (!ctx || ctx.state !== 'running' || !bgmFilter) return;
-
-                if (nextNoteTime < ctx.currentTime - 0.1) {
-                    nextNoteTime = ctx.currentTime + 0.05;
-                }
-
-                while (nextNoteTime < ctx.currentTime + scheduleAhead) {
+                if (nextNoteTime < ctx.currentTime - 0.1) nextNoteTime = ctx.currentTime + 0.05;
+                while (nextNoteTime < ctx.currentTime + 0.14) {
                     if (mySession !== bgmSessionId || !bgmPlaying) return;
                     scheduleStep(ctx, nextNoteTime);
                     nextNoteTime += getStepSec();
@@ -2191,12 +2017,8 @@ const AudioEngine = (() => {
             }, 40);
         }
 
-        function sync() {
-            if (!bgmOn()) { stop(); return; }
-            start(currentScene);
-        }
-
-        return { start, stop, sync, setMode, isPlaying: () => bgmPlaying, getTrack: () => currentScene };
+        function sync() { if (!bgmOn()) stop(); else start(currentScene); }
+        return { start, stop, sync, isPlaying: () => bgmPlaying, getTrack: () => currentScene };
     })();
 
     let audioUnlocked = false;
@@ -2211,7 +2033,6 @@ const AudioEngine = (() => {
     }
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
-
     return { SFX, BGM };
 })();
 
@@ -2221,25 +2042,52 @@ const SFX = window.SFX;
 const BGM = window.BGM;
 
 /* =========================================================
-   [SECTION 1] 15단계 티어 (상위 5개 APEX 티어 추가), 모드, 치장품, 배틀패스
+   [SECTION 1] 15단계 경쟁 랭크 티어 (티어당 100 LP), 티어별 AI, LP/강등 규칙
 ========================================================= */
+const CURRENT_RANKED_SEASON = 4; // 시즌 3.1: 패배 LP 하락/강등 규칙 확정 및 기존 기록 전체 초기화
+
 const TIERS = [
-    { id: 'iron',        name: '아이언',       minLp: 0,     c1: '#645c5a', c2: '#3f3837', gem: '#948a88', apex: false },
-    { id: 'bronze',      name: '브론즈',       minLp: 600,   c1: '#b8734d', c2: '#6b3a22', gem: '#e59a6e', apex: false },
-    { id: 'silver',      name: '실버',         minLp: 1500,  c1: '#cbd5e1', c2: '#64748b', gem: '#f1f5f9', apex: false },
-    { id: 'gold',        name: '골드',         minLp: 3000,  c1: '#f6d365', c2: '#a16207', gem: '#fef08a', apex: false },
-    { id: 'platinum',    name: '플래티넘',     minLp: 5000,  c1: '#38bdf8', c2: '#0e7490', gem: '#a5f3fc', apex: false },
-    { id: 'emerald',     name: '에메랄드',     minLp: 7500,  c1: '#34d399', c2: '#047857', gem: '#a7f3d0', apex: false },
-    { id: 'diamond',     name: '다이아몬드',   minLp: 11000, c1: '#818cf8', c2: '#3730a3', gem: '#c7d2fe', apex: false },
-    { id: 'master',      name: '마스터',       minLp: 15500, c1: '#d946ef', c2: '#7e22ce', gem: '#f5d0fe', apex: false },
-    { id: 'grandmaster', name: '그랜드마스터', minLp: 21000, c1: '#f43f5e', c2: '#9f1239', gem: '#fda4af', apex: false },
-    { id: 'challenger',  name: '챌린저',       minLp: 28000, c1: '#fde047', c2: '#0284c7', gem: '#ffffff', apex: false },
-    // === 신규 추가 상위 5개 APEX 티어 ===
-    { id: 'legend',      name: '레전드',       minLp: 36000, c1: '#fb923c', c2: '#9a3412', gem: '#fef08a', apex: true },
-    { id: 'mythic',      name: '미스틱',       minLp: 46000, c1: '#c084fc', c2: '#4c1d95', gem: '#38f2ff', apex: true },
-    { id: 'immortal',    name: '이모탈',       minLp: 58000, c1: '#fb7185', c2: '#4c0519', gem: '#ffffff', apex: true },
-    { id: 'celestial',   name: '셀레스티얼',   minLp: 72000, c1: '#2dd4bf', c2: '#1e3a8a', gem: '#fef9c3', apex: true },
-    { id: 'eternal',     name: '이터널',       minLp: 90000, c1: '#fef08a', c2: '#7e22ce', gem: '#67e8f9', apex: true }
+    { id: 'iron',        name: '아이언',       minLp: 0,    c1: '#645c5a', c2: '#3f3837', gem: '#948a88', apex: false },
+    { id: 'bronze',      name: '브론즈',       minLp: 100,  c1: '#b8734d', c2: '#6b3a22', gem: '#e59a6e', apex: false },
+    { id: 'silver',      name: '실버',         minLp: 200,  c1: '#cbd5e1', c2: '#64748b', gem: '#f1f5f9', apex: false },
+    { id: 'gold',        name: '골드',         minLp: 300,  c1: '#f6d365', c2: '#a16207', gem: '#fef08a', apex: false },
+    { id: 'platinum',    name: '플래티넘',     minLp: 400,  c1: '#38bdf8', c2: '#0e7490', gem: '#a5f3fc', apex: false },
+    { id: 'emerald',     name: '에메랄드',     minLp: 500,  c1: '#34d399', c2: '#047857', gem: '#a7f3d0', apex: false },
+    { id: 'diamond',     name: '다이아몬드',   minLp: 600,  c1: '#818cf8', c2: '#3730a3', gem: '#c7d2fe', apex: false },
+    { id: 'master',      name: '마스터',       minLp: 700,  c1: '#d946ef', c2: '#7e22ce', gem: '#f5d0fe', apex: false },
+    { id: 'grandmaster', name: '그랜드마스터', minLp: 800,  c1: '#f43f5e', c2: '#9f1239', gem: '#fda4af', apex: false },
+    { id: 'challenger',  name: '챌린저',       minLp: 900,  c1: '#fde047', c2: '#0284c7', gem: '#ffffff', apex: false },
+    // 상위 5개 APEX 티어
+    { id: 'legend',      name: '레전드',       minLp: 1000, c1: '#fb923c', c2: '#9a3412', gem: '#fef08a', apex: true },
+    { id: 'mythic',      name: '미스틱',       minLp: 1100, c1: '#c084fc', c2: '#4c1d95', gem: '#38f2ff', apex: true },
+    { id: 'immortal',    name: '이모탈',       minLp: 1200, c1: '#fb7185', c2: '#4c0519', gem: '#ffffff', apex: true },
+    { id: 'celestial',   name: '셀레스티얼',   minLp: 1300, c1: '#2dd4bf', c2: '#1e3a8a', gem: '#fef9c3', apex: true },
+    { id: 'eternal',     name: '이터널',       minLp: 1400, c1: '#fef08a', c2: '#7e22ce', gem: '#67e8f9', apex: true }
+];
+
+// 티어별 AI 난이도 프로파일 (속도, 배치 오차 노이즈, 회전 탐색 수)
+const TIER_AI_PROFILES = [
+    { interval: 1620, noise: 6.4, rotCount: 2, label: '아이언 AI' },
+    { interval: 1460, noise: 5.2, rotCount: 2, label: '브론즈 AI' },
+    { interval: 1300, noise: 4.1, rotCount: 2, label: '실버 AI' },
+    { interval: 1150, noise: 3.1, rotCount: 4, label: '골드 AI' },
+    { interval: 1010, noise: 2.3, rotCount: 4, label: '플래티넘 AI' },
+    { interval: 890,  noise: 1.7, rotCount: 4, label: '에메랄드 AI' },
+    { interval: 780,  noise: 1.2, rotCount: 4, label: '다이아 AI' },
+    { interval: 680,  noise: 0.85, rotCount: 4, label: '마스터 AI' },
+    { interval: 590,  noise: 0.60, rotCount: 4, label: '그마 AI' },
+    { interval: 510,  noise: 0.42, rotCount: 4, label: '챌린저 AI' },
+    { interval: 445,  noise: 0.28, rotCount: 4, label: '레전드 AI' },
+    { interval: 390,  noise: 0.18, rotCount: 4, label: '미스틱 AI' },
+    { interval: 345,  noise: 0.10, rotCount: 4, label: '이모탈 AI' },
+    { interval: 305,  noise: 0.05, rotCount: 4, label: '셀레스티얼 AI' },
+    { interval: 270,  noise: 0.02, rotCount: 4, label: '이터널 AI' }
+];
+
+const AI_RIVAL_NAMES = [
+    '블록깎는장인', '네온스택커', '티스핀마스터', '시안드롭KR', '헥스텍기사',
+    '속도광테트리스', '아케인블록', '미라클라인', '과학천재99', '이터널헌터',
+    '퍼펙트클리어', '별빛테트로', '드래곤드롭', '냉철한전략가', '골든콤보'
 ];
 
 function getTierIndexByLp(lp) {
@@ -2250,8 +2098,57 @@ function getTierIndexByLp(lp) {
     return idx;
 }
 
+/**
+ * 랭크 1:1 대전 LP 보상/차감 및 강등 여부 계산
+ * - 상대가 나보다 높은 티어일 때 승리: 티어 차이 1단계당 +25 LP 추가 보너스
+ * - 그냥 패배해도(동일/상위 티어 상대) 항상 LP 하락 (-15 ~ -25 LP)
+ * - 내가 상대보다 높은 티어였는데 패배: 대폭 LP 하락(-60 LP 이상) + 즉시 1단계 강등!
+ */
+function calculateRankedStakes(myLp, oppTierIdx) {
+    const myTierIdx = getTierIndexByLp(myLp);
+    const diff = oppTierIdx - myTierIdx; // >0: 상대가 상위, <0: 내가 상위
+
+    let winGain = 35;
+    if (diff > 0) winGain = 35 + diff * 25;
+    else if (diff < 0) winGain = Math.max(15, 35 + diff * 10);
+
+    let rawLoss = 25;
+    let loseTargetLp = myLp;
+    let instantDemote = false;
+    let loseTierIdx = myTierIdx;
+
+    if (diff < 0 && myTierIdx > 0) {
+        // 내가 상대보다 높은 티어였는데 패배 -> 대폭 LP 하락 + 즉시 1단계 강등 보장
+        instantDemote = true;
+        const heavyLoss = 35 + Math.abs(diff) * 25; // 1티어 차 -60 LP, 2티어 차 -85 LP ...
+        const demoteCapLp = TIERS[myTierIdx - 1].minLp + 70;
+        loseTargetLp = Math.max(0, Math.min(myLp - heavyLoss, demoteCapLp));
+        rawLoss = Math.max(heavyLoss, myLp - loseTargetLp);
+        loseTierIdx = getTierIndexByLp(loseTargetLp);
+    } else {
+        // 동일 티어(-25 LP) 또는 상위 티어 상대(-15 ~ -20 LP) 패배 시에도 항상 LP 하락
+        rawLoss = diff === 0 ? 25 : Math.max(15, 25 - diff * 5);
+        loseTargetLp = Math.max(0, myLp - rawLoss);
+        loseTierIdx = getTierIndexByLp(loseTargetLp);
+    }
+
+    return {
+        myTierIdx,
+        oppTierIdx,
+        diff,
+        winGain,
+        winTargetLp: myLp + winGain,
+        winTierIdx: getTierIndexByLp(myLp + winGain),
+        rawLoss,
+        displayLoss: -rawLoss,
+        loseDelta: loseTargetLp - myLp,
+        loseTargetLp,
+        loseTierIdx,
+        instantDemote
+    };
+}
+
 function createTierWingSvg(tier, size = 24) {
-    // 상위 5개 APEX 티어는 왕관 장식과 이중 광채 보석을 추가 렌더링
     const crown = tier.apex
         ? `<path d="M22 14 L26 4 L32 10 L38 4 L42 14 Z" fill="${tier.c1}" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round"/>
            <circle cx="32" cy="4" r="2.2" fill="${tier.gem}"/>`
@@ -2266,8 +2163,8 @@ function createTierWingSvg(tier, size = 24) {
 
 const GAME_MODES = {
     normal: { id: 'normal', label: '일반', title: '⚔️ 일반 게임', desc: '티어 부담 없이 45초마다 완만하게 가속되며 배틀패스 XP와 일일 미션을 편하게 진행합니다.', boostMs: 45000, quizLines: 3 },
-    ranked: { id: 'ranked', label: '랭크', title: '🏆 랭크 게임', desc: '점수에 따라 LP와 15단계 티어(아이언→이터널)가 상승하며 TOP 5 순위표에 기록됩니다.', boostMs: 30000, quizLines: 3 },
-    pvp:    { id: 'pvp',    label: 'PvP',  title: '🥊 1:1 PvP 방 코드 대전', desc: '방 코드를 생성해 친구와 실시간 1:1 대결! 2줄 이상 제거 및 과학 퀴즈 정답으로 상대에게 방해 줄을 공격하세요.', boostMs: 32000, quizLines: 4 },
+    ranked: { id: 'ranked', label: '랭크', title: '🏆 랭크 게임 (1:1 티어 대전)', desc: '실제 유저 또는 내 티어에 맞는 AI와 1:1 대결! 상위 티어 격파 시 대량 LP 획득, 하위 티어에게 패배 시 즉시 강등됩니다.', boostMs: 32000, quizLines: 4 },
+    pvp:    { id: 'pvp',    label: 'PvP',  title: '🥊 1:1 PvP 친선 대전', desc: '방 코드를 생성해 친구와 부담 없이 즐기는 친선 1:1 대결! (티어 LP 미반영)', boostMs: 32000, quizLines: 4 },
     speed:  { id: 'speed',  label: '스피드', title: '⚡ 스피드 러시', desc: '18초마다 빠르게 가속되는 고난도 모드! 종료 시 배틀패스 XP 보너스가 1.5배 지급됩니다.', boostMs: 18000, quizLines: 4 },
     quiz:   { id: 'quiz',   label: '퀴즈', title: '🔬 퀴즈 챌린지', desc: '2줄마다 과학 퀴즈가 출제되며 정답 시 매치 코인 보상이 대폭 증가합니다.', boostMs: 38000, quizLines: 2 }
 };
@@ -2313,15 +2210,20 @@ const BATTLEPASS_REWARDS = [
 ];
 
 /* =========================================================
-   [SECTION 2] 클라이언트 상태 저장 & 불러오기 (localStorage)
+   [SECTION 2] 클라이언트 상태 저장 & 기존 티어 자동 초기화
 ========================================================= */
 const STORAGE_KEY = 'tetris_tft_client_v22';
+let tierWasResetThisBoot = false;
+
 const DEFAULT_STATE = {
+    rankedSeasonVersion: CURRENT_RANKED_SEASON,
     nickname: '',
     tag: '#KR1',
     avatar: '🧩',
     activeTitle: '',
     rankedLp: 0,
+    rankedWins: 0,
+    rankedLosses: 0,
     passXp: 0,
     claimedPassLevels: [],
     selectedMode: 'ranked',
@@ -2339,6 +2241,7 @@ const DEFAULT_STATE = {
     quizCorrect: 0,
     pvpWins: 0,
     pvpLosses: 0,
+    rankedHistory: [],
     rankedScores: [],
     normalScores: [],
     purchaseHistory: [],
@@ -2348,17 +2251,36 @@ const DEFAULT_STATE = {
 function loadClientState() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
+        const parsed = raw ? JSON.parse(raw) : null;
         const merged = {
             ...DEFAULT_STATE,
-            ...parsed,
-            settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
-            dailyMission: { ...DEFAULT_STATE.dailyMission, ...(parsed.dailyMission || {}) }
+            ...(parsed || {}),
+            settings: { ...DEFAULT_STATE.settings, ...((parsed && parsed.settings) || {}) },
+            dailyMission: { ...DEFAULT_STATE.dailyMission, ...((parsed && parsed.dailyMission) || {}) }
         };
+
+        // 기존 저장 데이터가 구버전 시즌이면 티어/LP/모든 전적 기록을 깔끔하게 초기화
+        if (parsed && parsed.rankedSeasonVersion !== CURRENT_RANKED_SEASON) {
+            merged.rankedLp = 0;
+            merged.rankedWins = 0;
+            merged.rankedLosses = 0;
+            merged.rankedHistory = [];
+            merged.rankedScores = [];
+            merged.normalScores = [];
+            merged.pvpWins = 0;
+            merged.pvpLosses = 0;
+            merged.totalLines = 0;
+            merged.quizTotal = 0;
+            merged.quizCorrect = 0;
+            merged.rankedSeasonVersion = CURRENT_RANKED_SEASON;
+            tierWasResetThisBoot = true;
+        }
+
         merged.unlockedSkins = COSMETICS.skin.map(x => x.id);
         merged.unlockedBooms = COSMETICS.boom.map(x => x.id);
         merged.unlockedBoards = COSMETICS.board.map(x => x.id);
         merged.unlockedBorders = COSMETICS.border.map(x => x.id);
+        if (!Array.isArray(merged.rankedHistory)) merged.rankedHistory = [];
         if (!Array.isArray(merged.rankedScores)) merged.rankedScores = [];
         if (!Array.isArray(merged.normalScores)) merged.normalScores = [];
         if (!Array.isArray(merged.purchaseHistory)) merged.purchaseHistory = [];
@@ -2381,6 +2303,8 @@ let clientState = loadClientState();
 function saveClientState() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clientState)); } catch {}
 }
+if (tierWasResetThisBoot) saveClientState();
+
 function getBattlePassLevel() { return Math.floor(clientState.passXp / 100) + 1; }
 
 /* =========================================================
@@ -2389,7 +2313,6 @@ function getBattlePassLevel() { return Math.floor(clientState.passXp / 100) + 1;
 let lobbyAnimActive = true;
 let lobbyStars = [];
 let lobbyTetrominos = [];
-let lobbyTime = 0;
 
 const BG_TETRO_SHAPES = [
     { color: '#4dd9ff', cells: [[0,0],[1,0],[2,0],[3,0]] },
@@ -2403,26 +2326,18 @@ const BG_TETRO_SHAPES = [
 
 function initLobbyBg() {
     const c = document.getElementById('lobby-bg-canvas');
-    c.width = window.innerWidth;
-    c.height = window.innerHeight;
-
+    c.width = window.innerWidth; c.height = window.innerHeight;
     lobbyStars = Array.from({ length: 95 }, () => ({
-        x: Math.random(), y: Math.random(),
-        r: Math.random() * 1.7 + 0.4,
-        a: Math.random() * Math.PI * 2,
-        s: Math.random() * 0.02 + 0.008
+        x: Math.random(), y: Math.random(), r: Math.random() * 1.7 + 0.4,
+        a: Math.random() * Math.PI * 2, s: Math.random() * 0.02 + 0.008
     }));
-
     lobbyTetrominos = Array.from({ length: 16 }, () => {
         const shape = BG_TETRO_SHAPES[Math.floor(Math.random() * BG_TETRO_SHAPES.length)];
         return {
             x: Math.random() * c.width, y: Math.random() * c.height,
-            size: 11 + Math.random() * 12,
-            vy: 0.22 + Math.random() * 0.45,
-            rot: Math.random() * Math.PI * 2,
-            vrot: (Math.random() - 0.5) * 0.007,
-            alpha: 0.09 + Math.random() * 0.14,
-            shape
+            size: 11 + Math.random() * 12, vy: 0.22 + Math.random() * 0.45,
+            rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.007,
+            alpha: 0.09 + Math.random() * 0.14, shape
         };
     });
 }
@@ -2432,64 +2347,41 @@ function drawLobbyBg() {
     const c = document.getElementById('lobby-bg-canvas');
     const ctx = c.getContext('2d');
     if (c.width !== window.innerWidth || c.height !== window.innerHeight) {
-        c.width = window.innerWidth;
-        c.height = window.innerHeight;
+        c.width = window.innerWidth; c.height = window.innerHeight;
     }
     const w = c.width, h = c.height;
-    lobbyTime += 0.012;
-
     const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.42, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    bgGrad.addColorStop(0, '#1a2552');
-    bgGrad.addColorStop(0.45, '#0e1530');
-    bgGrad.addColorStop(1, '#060a16');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, w, h);
+    bgGrad.addColorStop(0, '#1a2552'); bgGrad.addColorStop(0.45, '#0e1530'); bgGrad.addColorStop(1, '#060a16');
+    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, w, h);
 
     const neb1 = ctx.createRadialGradient(w * 0.22, h * 0.28, 10, w * 0.22, h * 0.28, w * 0.36);
-    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.16)');
-    neb1.addColorStop(1, 'transparent');
-    ctx.fillStyle = neb1;
-    ctx.fillRect(0, 0, w, h);
+    neb1.addColorStop(0, 'rgba(99, 102, 241, 0.16)'); neb1.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb1; ctx.fillRect(0, 0, w, h);
 
     const neb2 = ctx.createRadialGradient(w * 0.78, h * 0.68, 10, w * 0.78, h * 0.68, w * 0.34);
-    neb2.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
-    neb2.addColorStop(1, 'transparent');
-    ctx.fillStyle = neb2;
-    ctx.fillRect(0, 0, w, h);
+    neb2.addColorStop(0, 'rgba(56, 189, 248, 0.14)'); neb2.addColorStop(1, 'transparent');
+    ctx.fillStyle = neb2; ctx.fillRect(0, 0, w, h);
 
     lobbyStars.forEach(st => {
         st.a += st.s;
-        const alpha = 0.2 + 0.7 * Math.abs(Math.sin(st.a));
-        ctx.fillStyle = `rgba(225, 242, 255, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = `rgba(225, 242, 255, ${0.2 + 0.7 * Math.abs(Math.sin(st.a))})`;
+        ctx.beginPath(); ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2); ctx.fill();
     });
 
     lobbyTetrominos.forEach(item => {
-        item.y -= item.vy;
-        item.rot += item.vrot;
+        item.y -= item.vy; item.rot += item.vrot;
         if (item.y < -90) { item.y = h + 70; item.x = Math.random() * w; }
-        ctx.save();
-        ctx.translate(item.x, item.y);
-        ctx.rotate(item.rot);
-        ctx.globalAlpha = item.alpha;
-        ctx.fillStyle = item.shape.color;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-        ctx.lineWidth = 1.2;
-        ctx.shadowColor = item.shape.color;
-        ctx.shadowBlur = 12;
-
+        ctx.save(); ctx.translate(item.x, item.y); ctx.rotate(item.rot);
+        ctx.globalAlpha = item.alpha; ctx.fillStyle = item.shape.color;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'; ctx.lineWidth = 1.2;
+        ctx.shadowColor = item.shape.color; ctx.shadowBlur = 12;
         const sz = item.size;
         item.shape.cells.forEach(([cx, cy]) => {
-            const px = (cx - 1.5) * sz;
-            const py = (cy - 1) * sz;
-            ctx.fillRect(px, py, sz - 2, sz - 2);
-            ctx.strokeRect(px, py, sz - 2, sz - 2);
+            const px = (cx - 1.5) * sz, py = (cy - 1) * sz;
+            ctx.fillRect(px, py, sz - 2, sz - 2); ctx.strokeRect(px, py, sz - 2, sz - 2);
         });
         ctx.restore();
     });
-
     requestAnimationFrame(drawLobbyBg);
 }
 
@@ -2499,13 +2391,12 @@ function showToast(msg) {
     el.innerText = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
 }
 
 function switchToScreen(screenId) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById(screenId).classList.add('active');
-
     if (screenId === 'lobby-screen') {
         updateLobbyUI();
         BGM.start('lobby');
@@ -2518,27 +2409,18 @@ function switchToScreen(screenId) {
 }
 
 function updateSoundButtons() {
-    const sfxIcon = clientState.settings.sound ? '🔊' : '🔇';
-    const bgmIcon = clientState.settings.bgm ? '🎵' : '🔇';
-    const sb = document.getElementById('lobby-sound-btn'); if (sb) sb.innerText = sfxIcon;
-    const bb = document.getElementById('lobby-bgm-btn'); if (bb) bb.innerText = bgmIcon;
+    const sb = document.getElementById('lobby-sound-btn'); if (sb) sb.innerText = clientState.settings.sound ? '🔊' : '🔇';
+    const bb = document.getElementById('lobby-bgm-btn'); if (bb) bb.innerText = clientState.settings.bgm ? '🎵' : '🔇';
 }
-
 function toggleSound() {
-    clientState.settings.sound = !clientState.settings.sound;
-    saveClientState();
-    updateSoundButtons();
+    clientState.settings.sound = !clientState.settings.sound; saveClientState(); updateSoundButtons();
     if (clientState.settings.sound) { SFX.click(); showToast('🔊 효과음(SFX)이 켜졌습니다.'); }
     else showToast('🔇 효과음(SFX)이 꺼졌습니다.');
 }
-
 function toggleBgm() {
-    clientState.settings.bgm = !clientState.settings.bgm;
-    saveClientState();
-    updateSoundButtons();
-    BGM.sync();
-    if (clientState.settings.bgm) { SFX.click(); showToast('🎵 배경음악(BGM)이 켜졌습니다.'); }
-    else { SFX.click(); showToast('🔇 배경음악(BGM)이 꺼졌습니다.'); }
+    clientState.settings.bgm = !clientState.settings.bgm; saveClientState(); updateSoundButtons(); BGM.sync();
+    SFX.click();
+    showToast(clientState.settings.bgm ? '🎵 배경음악(BGM)이 켜졌습니다.' : '🔇 배경음악(BGM)이 꺼졌습니다.');
 }
 
 function updateLobbyUI() {
@@ -2557,16 +2439,13 @@ function updateLobbyUI() {
     const filledSegs = Math.floor((xpMod / 100) * 8);
     document.getElementById('lobby-bp-level').innerText = bpLv + '레벨';
     document.getElementById('lobby-bp-xp').innerText = `${xpMod} / 100 XP`;
-    const segWrap = document.getElementById('lobby-bp-segments');
-    segWrap.innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="bp-seg ${i < filledSegs ? 'filled' : ''}"></div>`).join('');
+    document.getElementById('lobby-bp-segments').innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="bp-seg ${i < filledSegs ? 'filled' : ''}"></div>`).join('');
 
     const claimableCnt = BATTLEPASS_REWARDS.filter(r => bpLv >= r.level && !clientState.claimedPassLevels.includes(r.level)).length;
     document.getElementById('lobby-bp-claimable').innerText = claimableCnt > 0 ? `보상 ${claimableCnt}개!` : '';
 
     const m = clientState.dailyMission;
-    const hasMissionReward = (m.linesToday >= 5 && !m.claimedLines) || (m.quizCorrectToday >= 2 && !m.claimedQuiz);
-    document.getElementById('mission-notif-dot').classList.toggle('show', hasMissionReward);
-
+    document.getElementById('mission-notif-dot').classList.toggle('show', (m.linesToday >= 5 && !m.claimedLines) || (m.quizCorrectToday >= 2 && !m.claimedQuiz));
     updateSoundButtons();
 }
 
@@ -2574,26 +2453,20 @@ let tempWelcomeAvatar = '🧩';
 function openWelcomeModalIfNeeded() {
     if (clientState.nickname && clientState.nickname.trim().length >= 2) return;
     tempWelcomeAvatar = clientState.avatar || '🧩';
-    const picker = document.getElementById('welcome-avatar-picker');
-    picker.innerHTML = AVATARS.map(av => `<button type="button" class="avatar-opt ${av === tempWelcomeAvatar ? 'selected' : ''}" onclick="pickWelcomeAvatar('${av}')">${av}</button>`).join('');
+    document.getElementById('welcome-avatar-picker').innerHTML = AVATARS.map(av => `<button type="button" class="avatar-opt ${av === tempWelcomeAvatar ? 'selected' : ''}" onclick="pickWelcomeAvatar('${av}')">${av}</button>`).join('');
     document.getElementById('welcome-overlay').classList.add('active');
 }
 function pickWelcomeAvatar(av) {
-    SFX.click();
-    tempWelcomeAvatar = av;
+    SFX.click(); tempWelcomeAvatar = av;
     document.querySelectorAll('#welcome-avatar-picker .avatar-opt').forEach(b => b.classList.toggle('selected', b.innerText === av));
 }
 function confirmWelcomeProfile() {
     const input = document.getElementById('welcome-nick-input');
     const name = input.value.trim();
     if (name.length < 2) { showToast('닉네임을 2자 이상 입력해주세요!'); input.focus(); return; }
-    clientState.nickname = name;
-    clientState.avatar = tempWelcomeAvatar;
-    saveClientState();
-    SFX.claim();
-    document.getElementById('welcome-overlay').classList.remove('active');
-    updateLobbyUI();
-    showToast(`환영합니다, ${name}님!`);
+    clientState.nickname = name; clientState.avatar = tempWelcomeAvatar; saveClientState();
+    SFX.claim(); document.getElementById('welcome-overlay').classList.remove('active');
+    updateLobbyUI(); showToast(`환영합니다, ${name}님!`);
 }
 
 /* =========================================================
@@ -2604,22 +2477,18 @@ function openModeSelectScreen() {
     updateModeSelectUI();
     document.getElementById('mode-select-overlay').classList.add('active');
 }
-
 function closeModeSelectOverlay(silent = false) {
     const overlay = document.getElementById('mode-select-overlay');
     if (!overlay || !overlay.classList.contains('active')) return;
     if (!silent) SFX.back();
     overlay.classList.remove('active');
 }
-
 function selectGameMode(mode) {
     if (!GAME_MODES[mode]) return;
-    clientState.selectedMode = mode;
-    saveClientState();
+    clientState.selectedMode = mode; saveClientState();
     SFX.selectMode(mode);
     updateModeSelectUI();
 }
-
 function updateModeSelectUI() {
     const mode = clientState.selectedMode || 'ranked';
     Object.keys(GAME_MODES).forEach(k => {
@@ -2627,12 +2496,10 @@ function updateModeSelectUI() {
         if (card) card.classList.toggle('selected', k === mode);
     });
     const m = GAME_MODES[mode] || GAME_MODES.ranked;
-    const titleEl = document.getElementById('mode-detail-title');
-    const descEl = document.getElementById('mode-detail-desc');
+    document.getElementById('mode-detail-title').innerText = m.title;
+    document.getElementById('mode-detail-desc').innerText = m.desc;
     const btnLbl = document.getElementById('mode-launch-label');
-    if (titleEl) titleEl.innerText = m.title;
-    if (descEl) descEl.innerText = m.desc;
-    if (btnLbl) btnLbl.innerText = mode === 'pvp' ? '방 입장' : '게임 시작';
+    if (btnLbl) btnLbl.innerText = mode === 'ranked' ? '랭크 매칭' : (mode === 'pvp' ? '방 입장' : '게임 시작');
 }
 
 /* =========================================================
@@ -2650,32 +2517,19 @@ function equipCosmeticItem(kind, id) {
     if (kind === 'boom') clientState.equippedBoom = id;
     if (kind === 'board') clientState.equippedBoard = id;
     if (kind === 'border') clientState.equippedBorder = id;
-    saveClientState();
-    SFX.equip();
-    showToast('장착이 완료되었습니다!');
+    saveClientState(); SFX.equip(); showToast('장착이 완료되었습니다!');
     if (document.getElementById('loadout-screen').classList.contains('active')) renderLoadoutScreen();
     updateLobbyUI();
 }
-function openLoadoutScreen() {
-    SFX.modalOpen();
-    switchToScreen('loadout-screen');
-    renderLoadoutScreen();
-}
+function openLoadoutScreen() { SFX.modalOpen(); switchToScreen('loadout-screen'); renderLoadoutScreen(); }
 function renderLoadoutScreen() {
     const find = (k, id) => COSMETICS[k].find(x => x.id === id) || COSMETICS[k][0];
-    const sk = find('skin', clientState.equippedSkin);
-    const bm = find('boom', clientState.equippedBoom);
-    const bd = find('board', clientState.equippedBoard);
-    const br = find('border', clientState.equippedBorder);
-
-    document.getElementById('slot-skin-ico').innerText = sk.ico;
-    document.getElementById('slot-skin-name').innerText = sk.name;
-    document.getElementById('slot-boom-ico').innerText = bm.ico;
-    document.getElementById('slot-boom-name').innerText = bm.name;
-    document.getElementById('slot-board-ico').innerText = bd.ico;
-    document.getElementById('slot-board-name').innerText = bd.name;
-    document.getElementById('slot-border-ico').innerText = br.ico;
-    document.getElementById('slot-border-name').innerText = br.name;
+    const sk = find('skin', clientState.equippedSkin), bm = find('boom', clientState.equippedBoom);
+    const bd = find('board', clientState.equippedBoard), br = find('border', clientState.equippedBorder);
+    document.getElementById('slot-skin-ico').innerText = sk.ico; document.getElementById('slot-skin-name').innerText = sk.name;
+    document.getElementById('slot-boom-ico').innerText = bm.ico; document.getElementById('slot-boom-name').innerText = bm.name;
+    document.getElementById('slot-board-ico').innerText = bd.ico; document.getElementById('slot-board-name').innerText = bd.name;
+    document.getElementById('slot-border-ico').innerText = br.ico; document.getElementById('slot-border-name').innerText = br.name;
     document.getElementById('slot-avatar-ico').innerText = clientState.avatar;
     document.getElementById('slot-nick-name').innerText = clientState.nickname || '플레이어';
 }
@@ -2685,34 +2539,19 @@ function randomizeLoadout() {
     clientState.equippedBoard = pick(clientState.unlockedBoards);
     clientState.equippedBoom = pick(clientState.unlockedBooms);
     clientState.equippedBorder = pick(clientState.unlockedBorders);
-    saveClientState();
-    SFX.randomize();
-    renderLoadoutScreen();
-    updateLobbyUI();
+    saveClientState(); SFX.randomize(); renderLoadoutScreen(); updateLobbyUI();
     showToast('🎲 보유 중인 치장품을 무작위로 장착했습니다!');
 }
-function toggleSetting(key) {
-    clientState.settings[key] = !clientState.settings[key];
-    saveClientState();
-    SFX.click();
-}
+function toggleSetting(key) { clientState.settings[key] = !clientState.settings[key]; saveClientState(); SFX.click(); }
 function saveNickFromModal() {
     const val = document.getElementById('opt-nick-input').value.trim();
     if (val.length < 2) { showToast('닉네임을 2자 이상 입력하세요.'); return; }
-    clientState.nickname = val;
-    saveClientState();
-    SFX.equip();
-    updateLobbyUI();
-    renderLoadoutScreen();
-    showToast('닉네임이 변경되었습니다!');
+    clientState.nickname = val; saveClientState(); SFX.equip();
+    updateLobbyUI(); renderLoadoutScreen(); showToast('닉네임이 변경되었습니다!');
 }
 function setAvatarFromModal(av) {
-    clientState.avatar = av;
-    saveClientState();
-    SFX.equip();
-    updateLobbyUI();
-    renderLoadoutScreen();
-    openLoadoutSlotModal('options');
+    clientState.avatar = av; saveClientState(); SFX.equip();
+    updateLobbyUI(); renderLoadoutScreen(); openLoadoutSlotModal('options');
 }
 
 function openLoadoutSlotModal(slotType) {
@@ -2792,7 +2631,7 @@ function renderClientModal() {
     if (currentModalType === 'battlepass') {
         const lv = getBattlePassLevel();
         titleEl.innerText = `⚡ 시즌 배틀패스 (현재 ${lv}레벨)`;
-        bodyEl.innerHTML = `<p style="font-size:12px; color:#94a3b8; margin-top:0;">줄 제거, PvP 승리 및 과학 퀴즈 정답으로 XP를 모아 보상을 수령하세요!</p>` +
+        bodyEl.innerHTML = `<p style="font-size:12px; color:#94a3b8; margin-top:0;">줄 제거, 랭크·PvP 대전 및 과학 퀴즈 정답으로 XP를 모아 보상을 수령하세요!</p>` +
             BATTLEPASS_REWARDS.map(r => {
                 const claimed = clientState.claimedPassLevels.includes(r.level);
                 const ready = lv >= r.level && !claimed;
@@ -2806,25 +2645,37 @@ function renderClientModal() {
         const curTier = TIERS[curIdx];
         const nextTier = TIERS[curIdx + 1];
         const nextInfo = nextTier ? `다음 승급(${nextTier.name})까지 ${(nextTier.minLp - clientState.rankedLp).toLocaleString()} LP` : '최고 티어 달성!';
+        const rw = clientState.rankedWins || 0, rl = clientState.rankedLosses || 0;
+        const wr = (rw + rl) > 0 ? Math.round((rw / (rw + rl)) * 100) : 0;
         const acc = clientState.quizTotal > 0 ? Math.round((clientState.quizCorrect / clientState.quizTotal) * 100) : 0;
-        titleEl.innerText = '♔ 15단계 랭크 티어 & 순위표';
+
+        titleEl.innerText = '♔ 15단계 랭크 티어 & 전적';
         bodyEl.innerHTML = `
             <div class="c-row">
                 <div style="display:flex; align-items:center; gap:10px;">
                     ${createTierWingSvg(curTier, 40)}
                     <div class="c-row-info">
                         <b>${clientState.nickname || '플레이어'} · ${curTier.name}${curTier.apex ? '<span class="apex-tag">APEX</span>' : ''}</b>
-                        <span>누적 ${clientState.rankedLp.toLocaleString()} LP (${nextInfo})</span>
-                        <span>PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 정답률 ${acc}%</span>
+                        <span>현재 ${clientState.rankedLp.toLocaleString()} LP (${nextInfo})</span>
+                        <span>랭크 ${rw}승 ${rl}패 (승률 ${wr}%) · 친선 PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 ${acc}%</span>
                     </div>
                 </div>
             </div>
-            <label class="setting-label" style="margin-top:10px;">🏆 랭크 TOP 5 기록</label>
-            ${clientState.rankedScores.length === 0
-                ? '<div class="c-row"><div class="c-row-info"><span>아직 랭크 게임 기록이 없습니다.</span></div></div>'
-                : clientState.rankedScores.map((s, i) => `<div class="c-row"><div class="c-row-info"><b>#${i + 1} ${s.score.toLocaleString()}점</b><span>${s.lines}줄 제거 · ${s.date}</span></div></div>`).join('')
+            <label class="setting-label" style="margin-top:10px;">🏆 최근 시즌 3 랭크 1:1 전적 (최근 5경기)</label>
+            ${clientState.rankedHistory.length === 0
+                ? '<div class="c-row"><div class="c-row-info"><span>아직 시즌 3 랭크 대전 기록이 없습니다.</span></div></div>'
+                : clientState.rankedHistory.map(h => `
+                    <div class="c-row">
+                        <div class="c-row-info">
+                            <b style="color:${h.win ? '#4dff88' : '#fb7185'};">${h.win ? '🏆 승리' : (h.demoted ? '⬇️ 패배 (강등)' : '💀 패배')} vs ${h.oppName} (${h.oppTier})</b>
+                            <span>내 점수 ${h.score.toLocaleString()}점 (${h.lines}줄) · ${h.date}</span>
+                        </div>
+                        <span style="font-size:12px; font-weight:900; color:${h.lpDelta >= 0 ? '#4dff88' : '#fb7185'}; flex-shrink:0;">
+                            ${h.lpDelta >= 0 ? '+' : ''}${h.lpDelta} LP
+                        </span>
+                    </div>`).join('')
             }
-            <label class="setting-label" style="margin-top:12px;">15단계 티어표 (아이언 → 이터널)</label>
+            <label class="setting-label" style="margin-top:12px;">15단계 경쟁 티어표 (티어당 100 LP)</label>
             <div class="tier-ladder">
                 ${TIERS.map((t, i) => `
                     <div class="tier-ladder-item ${t.apex ? 'apex' : ''} ${i === curIdx ? 'current' : ''}">
@@ -2834,6 +2685,9 @@ function renderClientModal() {
                             <div style="font-size:10px;color:#94a3b8;">${t.minLp.toLocaleString()} LP+</div>
                         </div>
                     </div>`).join('')}
+            </div>
+            <div style="margin-top:14px; text-align:right;">
+                <button class="big-btn secondary" id="manual-tier-reset-btn" style="padding:7px 14px; font-size:11px;" onclick="handleManualTierReset()">🔄 내 티어 · 기록 초기화 (아이언 0 LP)</button>
             </div>
         `;
     } else if (currentModalType === 'mission') {
@@ -2850,11 +2704,11 @@ function renderClientModal() {
             </div>
         `;
     } else if (currentModalType === 'patchnotes') {
-        titleEl.innerText = '📜 패치 노트 2.7';
+        titleEl.innerText = '📜 패치 노트 3.1 · 시즌 3';
         bodyEl.innerHTML = `
             <div class="c-row"><div class="c-row-info">
-                <b>👑 v2.7 · 15단계 상위 티어 5종 추가 &amp; PvP 안정화</b>
-                <span>• 챌린저 상위 5개 APEX 티어 추가: <b>레전드 → 미스틱 → 이모탈 → 셀레스티얼 → 이터널</b> (왕관 엠블럼 적용)<br>• PvP 방해 줄 적용 시 즉시 게임오버되던 치명적 버그 수정<br>• 과학 퀴즈 오답 시 방해 줄 생성 충돌 버그 수정 및 PvP 중 랜덤 퀴즈 방해 제거<br>• 상대방 보드 리사이즈 및 AI 봇 스마트 배치/낙하 애니메이션 개선<br>• PvP 승리 시 랭크 보너스 <b>+300 LP</b> 지급</span>
+                <b>🏆 v3.1 · 랭크 패배 LP 하락 강화 &amp; 기록 전체 초기화</b>
+                <span>• <b>기존 티어 및 기록 초기화</b>: 모든 티어(아이언 0 LP)와 기존 전적/점수 기록이 리셋되었습니다.<br>• <b>일반 패배 시 LP 하락</b>: 동일 티어(-25 LP) 및 상위 티어(-15 ~ -20 LP) 상대 패배 시에도 LP가 하락하며, 티어 기준 미만 시 강등됩니다.<br>• <b>상위 티어 패배 패널티</b>: 내가 더 높은 티어였다가 패배하면 <b>대폭 LP 하락(-60 LP 이상)과 함께 즉시 강등</b>됩니다.<br>• <b>상위 티어 격파 보상</b>: 나보다 높은 티어 격파 시 티어당 <b>+25 LP</b> 추가 보너스!</span>
             </div></div>
         `;
     }
@@ -2865,16 +2719,9 @@ function claimBattlePass(lv) {
     if (!r || getBattlePassLevel() < lv || clientState.claimedPassLevels.includes(lv)) return;
     clientState.claimedPassLevels.push(lv);
     SFX.claim();
-    if (r.type === 'xp') {
-        clientState.passXp += r.amount;
-        showToast(`⚡ +${r.amount} 배틀패스 XP 수령!`);
-    } else if (r.type === 'title') {
-        clientState.activeTitle = r.value;
-        showToast(`🏷️ 칭호 [${r.value}] 획득 및 장착!`);
-    }
-    saveClientState();
-    updateLobbyUI();
-    renderClientModal();
+    if (r.type === 'xp') { clientState.passXp += r.amount; showToast(`⚡ +${r.amount} 배틀패스 XP 수령!`); }
+    else if (r.type === 'title') { clientState.activeTitle = r.value; showToast(`🏷️ 칭호 [${r.value}] 획득 및 장착!`); }
+    saveClientState(); updateLobbyUI(); renderClientModal();
 }
 
 function claimMission(type) {
@@ -2884,22 +2731,65 @@ function claimMission(type) {
     } else if (type === 'quiz' && m.quizCorrectToday >= 2 && !m.claimedQuiz) {
         m.claimedQuiz = true; clientState.passXp += 150; SFX.claim(); showToast('🎉 +150 배틀패스 XP 수령!');
     }
+    saveClientState(); updateLobbyUI(); renderClientModal();
+}
+
+// 2단계 클릭 안전 티어 초기화 (alert/confirm 미사용)
+let resetTierConfirmPending = false;
+function handleManualTierReset() {
+    const btn = document.getElementById('manual-tier-reset-btn');
+    if (!resetTierConfirmPending) {
+        resetTierConfirmPending = true;
+        SFX.click();
+        if (btn) {
+            btn.innerText = '⚠️ 정말 초기화할까요? (한 번 더 클릭)';
+            btn.classList.add('crimson');
+        }
+        setTimeout(() => {
+            resetTierConfirmPending = false;
+            const curBtn = document.getElementById('manual-tier-reset-btn');
+            if (curBtn) {
+                curBtn.innerText = '🔄 내 티어 · 기록 초기화 (아이언 0 LP)';
+                curBtn.classList.remove('crimson');
+            }
+        }, 4000);
+        return;
+    }
+    resetTierConfirmPending = false;
+    clientState.rankedLp = 0;
+    clientState.rankedWins = 0;
+    clientState.rankedLosses = 0;
+    clientState.rankedHistory = [];
+    clientState.rankedScores = [];
+    clientState.normalScores = [];
+    clientState.pvpWins = 0;
+    clientState.pvpLosses = 0;
+    clientState.totalLines = 0;
+    clientState.quizTotal = 0;
+    clientState.quizCorrect = 0;
+    clientState.rankedSeasonVersion = CURRENT_RANKED_SEASON;
     saveClientState();
+    SFX.demote();
     updateLobbyUI();
     renderClientModal();
+    showToast('🔄 티어와 기존 기록이 모두 초기화되었습니다!');
 }
 
 /* =========================================================
-   [SECTION 8] 실시간 1:1 PvP 방 코드 매니저 (PeerJS + 스마트 AI 봇)
+   [SECTION 8] 실시간 1:1 랭크 & 친선 PvP 매니저 (PeerJS + 티어별 AI)
 ========================================================= */
 const COLS = 10, ROWS = 20;
+function isDuelMode() { return activeMatchMode === 'pvp' || activeMatchMode === 'ranked'; }
 
 const PvP = (() => {
-    const PEER_PREFIX = 'tetris-kor-pvp-v2-';
+    const PEER_PREFIX = 'tetris-kor-pvp-v3-';
+    const RANKED_CODE_PREFIX = 'tetris-kor-rkcode-v3-';
+    const RANKED_QUEUE_PREFIX = 'tetris-kor-rkqueue-v3-slot';
     const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     let peer = null;
     let conn = null;
+    let isRankedSession = false;
     let isHost = false;
     let isBot = false;
     let roomCode = '';
@@ -2908,15 +2798,17 @@ const PvP = (() => {
     let incomingGarbage = 0;
     let lastSyncTime = 0;
     let countdownSession = 0;
+    let queueTimeout = null;
+    let queueCountdownInterval = null;
 
-    // 상대방 상태
-    let oppProfile = { nickname: '상대방', avatar: '🥊', tierName: '아이언' };
+    // 상대방 상태 (티어 인덱스 포함)
+    let oppProfile = { nickname: '상대방', avatar: '🥊', tierIdx: 0, tierName: '아이언', lp: 0, isAi: false };
     let oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     let oppCurrent = null;
     let oppScore = 0;
     let oppLines = 0;
 
-    // AI 연습 봇 상태
+    // AI 라이벌 상태
     let botTimer = null;
     let botGarbageQueue = 0;
     let botBag = [];
@@ -2928,16 +2820,25 @@ const PvP = (() => {
     }
 
     function myProfile() {
-        const tier = TIERS[getTierIndexByLp(clientState.rankedLp)];
+        const tierIdx = getTierIndexByLp(clientState.rankedLp);
         return {
             nickname: clientState.nickname || '플레이어',
             avatar: clientState.avatar || '🧩',
-            tierName: tier.name
+            tierIdx,
+            tierName: TIERS[tierIdx].name,
+            lp: clientState.rankedLp,
+            isAi: false
         };
+    }
+
+    function clearQueueTimers() {
+        if (queueTimeout) { clearTimeout(queueTimeout); queueTimeout = null; }
+        if (queueCountdownInterval) { clearInterval(queueCountdownInterval); queueCountdownInterval = null; }
     }
 
     function cleanupNetwork() {
         countdownSession++;
+        clearQueueTimers();
         stopBot();
         if (conn) { try { conn.close(); } catch {} conn = null; }
         if (peer) { try { peer.destroy(); } catch {} peer = null; }
@@ -2948,8 +2849,219 @@ const PvP = (() => {
         updateGarbageGauge();
     }
 
+    /* ----- 랭크 게임 1:1 매칭 로비 ----- */
+    function openRankedLobby() {
+        cleanupNetwork();
+        isRankedSession = true;
+        document.getElementById('pvp-lobby-overlay').classList.remove('active');
+        document.getElementById('ranked-lobby-overlay').classList.add('active');
+        document.getElementById('ranked-tab-bar').style.display = 'grid';
+        document.getElementById('ranked-connected-view').style.display = 'none';
+        refreshRankedLobbyMyInfo();
+        switchRankedTab('auto');
+    }
+
+    function refreshRankedLobbyMyInfo() {
+        const idx = getTierIndexByLp(clientState.rankedLp);
+        const tier = TIERS[idx];
+        const nextTier = TIERS[idx + 1];
+        document.getElementById('ranked-my-emblem').innerHTML = createTierWingSvg(tier, 36);
+        document.getElementById('ranked-my-info').innerText = `${clientState.nickname || '플레이어'} · ${tier.name}`;
+        document.getElementById('ranked-my-lp-info').innerText = nextTier
+            ? `${clientState.rankedLp} LP · ${nextTier.name} 승급까지 ${nextTier.minLp - clientState.rankedLp} LP`
+            : `${clientState.rankedLp} LP · 최고 티어(이터널)`;
+    }
+
+    function switchRankedTab(tab) {
+        SFX.tab();
+        clearQueueTimers();
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        if (conn) { try { conn.close(); } catch {} conn = null; }
+        connected = false;
+
+        document.getElementById('ranked-tab-auto').classList.toggle('active', tab === 'auto');
+        document.getElementById('ranked-tab-code').classList.toggle('active', tab === 'code');
+        document.getElementById('ranked-view-auto').style.display = tab === 'auto' ? 'block' : 'none';
+        document.getElementById('ranked-view-code').style.display = tab === 'code' ? 'block' : 'none';
+        document.getElementById('ranked-connected-view').style.display = 'none';
+
+        const findBtn = document.getElementById('ranked-find-btn');
+        if (findBtn) { findBtn.disabled = false; findBtn.innerText = '⚔️ 랭크 대전 찾기 (유저 우선)'; }
+
+        if (tab === 'auto') {
+            document.getElementById('ranked-queue-status').innerText =
+                '실제 랭크 유저를 우선 탐색하며, 대기자가 없으면 내 티어에 맞는 AI 라이벌과 매칭됩니다.';
+        } else {
+            createHostRoom(true);
+        }
+    }
+
+    // 실제 유저 자동 큐 탐색 (공용 슬롯 0에 대기 호스트가 있으면 접속, 없으면 내가 호스트로 5초 대기 -> 이후 티어 맞춤 AI 매칭)
+    function startRankedAutoQueue() {
+        SFX.click();
+        clearQueueTimers();
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        if (conn) { try { conn.close(); } catch {} conn = null; }
+        isRankedSession = true;
+        isBot = false;
+        connected = false;
+
+        const findBtn = document.getElementById('ranked-find-btn');
+        findBtn.disabled = true;
+        findBtn.innerText = '🔍 실제 랭크 유저 탐색 중...';
+
+        if (typeof Peer === 'undefined') {
+            document.getElementById('ranked-queue-status').innerText = '오프라인 상태입니다. 내 티어 맞춤 AI와 매칭합니다!';
+            queueTimeout = setTimeout(() => matchTierAiNow(), 900);
+            return;
+        }
+
+        let secLeft = 5;
+        const statusEl = document.getElementById('ranked-queue-status');
+        statusEl.innerHTML = `<span class="queue-spinner"></span>실제 랭크 유저 탐색 중... (<b>${secLeft}초</b> 후 티어 맞춤 AI 매칭)`;
+        queueCountdownInterval = setInterval(() => {
+            secLeft--;
+            if (secLeft > 0 && !connected) {
+                statusEl.innerHTML = `<span class="queue-spinner"></span>실제 랭크 유저 탐색 중... (<b>${secLeft}초</b> 후 티어 맞춤 AI 매칭)`;
+            }
+        }, 1000);
+
+        const slotId = RANKED_QUEUE_PREFIX + '0';
+        try {
+            // 1) 슬롯 0 선점 시도 -> 성공하면 내가 대기 호스트, 실패(unavailable-id)하면 이미 대기 중인 실제 유저에게 접속!
+            isHost = true;
+            peer = new Peer(slotId, { debug: 0 });
+            peer.on('connection', incoming => {
+                if (connected || isBot) { incoming.close(); return; }
+                clearQueueTimers();
+                conn = incoming;
+                setupConnection(conn);
+            });
+            peer.on('error', err => {
+                if (connected || isBot) return;
+                if (err.type === 'unavailable-id') {
+                    // 이미 다른 실제 유저가 대기 중 -> 게스트로 즉시 연결!
+                    isHost = false;
+                    try { peer.destroy(); } catch {}
+                    peer = new Peer({ debug: 0 });
+                    peer.on('open', () => {
+                        conn = peer.connect(slotId, { reliable: true });
+                        setupConnection(conn);
+                    });
+                    peer.on('error', () => { /* 타임아웃 후 AI 매칭 */ });
+                }
+            });
+        } catch {}
+
+        // 5초 내 실제 유저 매칭 안 되면 내 티어 맞춤 AI 라이벌과 매칭
+        queueTimeout = setTimeout(() => {
+            if (!connected) {
+                if (peer) { try { peer.destroy(); } catch {} peer = null; }
+                matchTierAiNow();
+            }
+        }, 5000);
+    }
+
+    // 내 티어에 맞는 AI 라이벌 생성 (동일 티어, 상위 티어, 하위 티어가 고르게 등장해 승급/보너스/강등 긴장감 제공)
+    function createTierMatchedAiProfile() {
+        const myIdx = getTierIndexByLp(clientState.rankedLp);
+        // 가중치: 동일 티어(40%), +1 상위(30%), +2 상위(10%), -1 하위(20%, 아이언일 땐 0/+1로 보정)
+        let offsets = [0, 0, 1, 1, 2];
+        if (myIdx > 0) offsets.push(-1, -1);
+        const delta = offsets[Math.floor(Math.random() * offsets.length)];
+        const aiTierIdx = Math.max(0, Math.min(TIERS.length - 1, myIdx + delta));
+        const aiTier = TIERS[aiTierIdx];
+        const aiName = AI_RIVAL_NAMES[Math.floor(Math.random() * AI_RIVAL_NAMES.length)];
+        const aiAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+        return {
+            nickname: `${aiName} [AI]`,
+            avatar: aiAvatar,
+            tierIdx: aiTierIdx,
+            tierName: aiTier.name,
+            lp: aiTier.minLp + Math.floor(Math.random() * 85),
+            isAi: true
+        };
+    }
+
+    function matchTierAiNow() {
+        clearQueueTimers();
+        if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        if (conn) { try { conn.close(); } catch {} conn = null; }
+        isRankedSession = true;
+        isBot = true;
+        isHost = true;
+        connected = true;
+        oppProfile = createTierMatchedAiProfile();
+        SFX.claim();
+        showRankedConnectedView();
+    }
+
+    function showRankedConnectedView() {
+        const me = myProfile();
+        const myTier = TIERS[me.tierIdx];
+        const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+        const oppTier = TIERS[oppTierIdx] || TIERS[0];
+        const stakes = calculateRankedStakes(clientState.rankedLp, oppTierIdx);
+
+        document.getElementById('ranked-tab-bar').style.display = 'none';
+        document.getElementById('ranked-view-auto').style.display = 'none';
+        document.getElementById('ranked-view-code').style.display = 'none';
+        document.getElementById('ranked-connected-view').style.display = 'block';
+
+        document.getElementById('rk-me-av').innerText = me.avatar;
+        document.getElementById('rk-me-nm').innerText = me.nickname;
+        document.getElementById('rk-me-tr').innerHTML = `${createTierWingSvg(myTier, 16)} ${myTier.name}`;
+
+        document.getElementById('rk-opp-av').innerText = oppProfile.avatar;
+        document.getElementById('rk-opp-nm').innerText = oppProfile.nickname;
+        document.getElementById('rk-opp-tr').innerHTML = `${createTierWingSvg(oppTier, 16)} ${oppTier.name}`;
+
+        const winPill = document.getElementById('stake-win-pill');
+        const losePill = document.getElementById('stake-lose-pill');
+        const bonusTag = stakes.diff > 0 ? `🔥 상위 +${stakes.diff}티어 보너스!` : (stakes.diff < 0 ? '하위 티어 상대' : '동일 티어 매치');
+        winPill.innerHTML = `🏆 승리 시 <b>+${stakes.winGain} LP</b><br><span style="font-size:10px;opacity:0.9;">${bonusTag}</span>`;
+
+        if (stakes.instantDemote) {
+            losePill.className = 'stake-pill demote';
+            losePill.innerHTML = `⚠️ 패배 시 <b>${stakes.displayLoss} LP · 즉시 강등!</b><br><span style="font-size:10px;">${myTier.name} → ${TIERS[stakes.loseTierIdx].name} (${stakes.loseTargetLp} LP)</span>`;
+        } else {
+            losePill.className = 'stake-pill lose';
+            const subNote = clientState.rankedLp === 0
+                ? '최소 0 LP 하한 적용'
+                : (stakes.loseTierIdx < stakes.myTierIdx
+                    ? `강등 위험 (${myTier.name} → ${TIERS[stakes.loseTierIdx].name})`
+                    : `패배 시 ${stakes.loseTargetLp} LP`);
+            losePill.innerHTML = `💀 패배 시 <b>${stakes.displayLoss} LP</b><br><span style="font-size:10px;opacity:0.9;">${subNote}</span>`;
+        }
+
+        const startBtn = document.getElementById('ranked-start-match-btn');
+        const readyStatus = document.getElementById('ranked-ready-status');
+        if (isBot) {
+            startBtn.style.display = 'block';
+            readyStatus.innerHTML = `🤖 <b>${oppTier.name}</b> 등급 AI 라이벌이 매칭되었습니다! 준비되면 시작하세요.`;
+        } else if (isHost) {
+            startBtn.style.display = 'block';
+            readyStatus.innerHTML = `✅ 실제 유저(<b>${oppTier.name}</b>)와 매칭되었습니다! 시작 버튼을 눌러주세요.`;
+        } else {
+            startBtn.style.display = 'none';
+            readyStatus.innerHTML = `⏳ 실제 유저(<b>${oppTier.name}</b>)와 매칭 완료! 호스트 시작 대기 중...`;
+        }
+    }
+
+    function confirmRankedStart() {
+        if (!connected) return;
+        SFX.start();
+        if (!isBot && conn) {
+            try { conn.send({ type: 'start' }); } catch {}
+        }
+        beginCountdownAndPlay();
+    }
+
+    /* ----- 친선 PvP 방 코드 로비 ----- */
     function openLobby() {
         cleanupNetwork();
+        isRankedSession = false;
+        document.getElementById('ranked-lobby-overlay').classList.remove('active');
         document.getElementById('pvp-lobby-overlay').classList.add('active');
         document.getElementById('pvp-tab-bar').style.display = 'grid';
         document.getElementById('pvp-connected-view').style.display = 'none';
@@ -2961,6 +3073,7 @@ const PvP = (() => {
         SFX.modalClose();
         cleanupNetwork();
         document.getElementById('pvp-lobby-overlay').classList.remove('active');
+        document.getElementById('ranked-lobby-overlay').classList.remove('active');
     }
 
     function switchTab(tab) {
@@ -2969,36 +3082,35 @@ const PvP = (() => {
         document.getElementById('pvp-tab-join').classList.toggle('active', tab === 'join');
         document.getElementById('pvp-view-create').style.display = tab === 'create' ? 'block' : 'none';
         document.getElementById('pvp-view-join').style.display = tab === 'join' ? 'block' : 'none';
-
         if (tab === 'create') {
-            createHostRoom();
+            createHostRoom(false);
         } else {
             if (peer) { try { peer.destroy(); } catch {} peer = null; }
             document.getElementById('pvp-join-status').innerText = '방 코드를 입력하고 입장을 눌러주세요.';
-            setTimeout(() => {
-                const inp = document.getElementById('pvp-join-input');
-                if (inp) inp.focus();
-            }, 60);
+            setTimeout(() => { const inp = document.getElementById('pvp-join-input'); if (inp) inp.focus(); }, 60);
         }
     }
 
-    function createHostRoom() {
+    function createHostRoom(forRanked = false) {
         if (peer) { try { peer.destroy(); } catch {} peer = null; }
+        const codeEl = document.getElementById(forRanked ? 'ranked-room-code-display' : 'pvp-room-code-display');
+        const statusEl = document.getElementById(forRanked ? 'ranked-code-status' : 'pvp-create-status');
+
         if (typeof Peer === 'undefined') {
-            document.getElementById('pvp-room-code-display').innerText = 'OFFLINE';
-            document.getElementById('pvp-create-status').innerText = '⚠️ 네트워크(PeerJS)를 불러올 수 없습니다. AI 연습 대전을 이용해 주세요.';
+            codeEl.innerText = 'OFFLINE';
+            statusEl.innerText = '⚠️ 네트워크(PeerJS)를 불러올 수 없습니다. AI 대전을 이용해 주세요.';
             return;
         }
         isHost = true;
         roomCode = genCode();
-        document.getElementById('pvp-room-code-display').innerText = roomCode;
-        document.getElementById('pvp-create-status').innerText = '🔄 시그널링 서버에 방을 등록 중...';
+        codeEl.innerText = roomCode;
+        statusEl.innerText = '🔄 시그널링 서버에 방을 등록 중...';
 
+        const prefix = forRanked ? RANKED_CODE_PREFIX : PEER_PREFIX;
         try {
-            peer = new Peer(PEER_PREFIX + roomCode, { debug: 0 });
+            peer = new Peer(prefix + roomCode, { debug: 0 });
             peer.on('open', () => {
-                document.getElementById('pvp-create-status').innerHTML =
-                    `✅ 방이 열렸습니다! 친구에게 코드 <b style="color:#7efeff;">${roomCode}</b>를 공유하세요.`;
+                statusEl.innerHTML = `✅ 방이 열렸습니다! 상대에게 코드 <b style="color:#7efeff;">${roomCode}</b>를 공유하세요.`;
             });
             peer.on('connection', incoming => {
                 if (connected) { incoming.close(); return; }
@@ -3006,75 +3118,70 @@ const PvP = (() => {
                 setupConnection(conn);
             });
             peer.on('error', err => {
-                if (err.type === 'unavailable-id') {
-                    createHostRoom();
-                } else {
-                    document.getElementById('pvp-create-status').innerText = '⚠️ 연결 오류: ' + (err.message || err.type);
-                }
+                if (err.type === 'unavailable-id') createHostRoom(forRanked);
+                else statusEl.innerText = '⚠️ 연결 오류: ' + (err.message || err.type);
             });
-        } catch (e) {
-            document.getElementById('pvp-create-status').innerText = '⚠️ 방 생성 실패. 다시 시도해 주세요.';
+        } catch {
+            statusEl.innerText = '⚠️ 방 생성 실패. 다시 시도해 주세요.';
         }
     }
 
-    function joinRoom() {
-        const raw = (document.getElementById('pvp-join-input').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (raw.length < 4) {
-            showToast('6자리 방 코드를 정확히 입력해주세요!');
-            return;
-        }
-        if (typeof Peer === 'undefined') {
-            showToast('네트워크 연결이 필요합니다.');
-            return;
-        }
+    function joinCodeCommon(rawCode, forRanked) {
+        const raw = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (raw.length < 4) { showToast('6자리 방 코드를 정확히 입력해주세요!'); return; }
+        if (typeof Peer === 'undefined') { showToast('네트워크 연결이 필요합니다.'); return; }
         SFX.click();
         isHost = false;
+        isRankedSession = forRanked;
         roomCode = raw;
         if (peer) { try { peer.destroy(); } catch {} peer = null; }
-        document.getElementById('pvp-join-status').innerText = `🔄 방 [${roomCode}]에 접속하는 중...`;
+        const statusEl = document.getElementById(forRanked ? 'ranked-code-status' : 'pvp-join-status');
+        statusEl.innerText = `🔄 방 [${roomCode}]에 접속하는 중...`;
 
+        const prefix = forRanked ? RANKED_CODE_PREFIX : PEER_PREFIX;
         try {
             peer = new Peer({ debug: 0 });
             peer.on('open', () => {
-                conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+                conn = peer.connect(prefix + roomCode, { reliable: true });
                 setupConnection(conn);
                 setTimeout(() => {
-                    if (!connected && document.getElementById('pvp-lobby-overlay').classList.contains('active')) {
-                        document.getElementById('pvp-join-status').innerText = '❌ 방을 찾을 수 없습니다. 코드를 다시 확인해 주세요.';
+                    const activeOverlay = document.getElementById(forRanked ? 'ranked-lobby-overlay' : 'pvp-lobby-overlay');
+                    if (!connected && activeOverlay.classList.contains('active')) {
+                        statusEl.innerText = '❌ 방을 찾을 수 없습니다. 코드를 다시 확인해 주세요.';
                     }
                 }, 7000);
             });
-            peer.on('error', () => {
-                document.getElementById('pvp-join-status').innerText = '❌ 접속 실패: 방 코드가 올바른지 확인하세요.';
-            });
-        } catch {
-            document.getElementById('pvp-join-status').innerText = '❌ 접속 중 오류가 발생했습니다.';
-        }
+            peer.on('error', () => { statusEl.innerText = '❌ 접속 실패: 방 코드가 올바른지 확인하세요.'; });
+        } catch { statusEl.innerText = '❌ 접속 중 오류가 발생했습니다.'; }
     }
+
+    function joinRoom() { joinCodeCommon(document.getElementById('pvp-join-input').value, false); }
+    function joinRankedCode() { joinCodeCommon(document.getElementById('ranked-join-input').value, true); }
 
     function setupConnection(c) {
         c.on('open', () => {
+            clearQueueTimers();
             connected = true;
+            isBot = false;
             SFX.claim();
             c.send({ type: 'hello', profile: myProfile() });
-            showConnectedView();
+            if (isRankedSession) showRankedConnectedView();
+            else showFriendlyConnectedView();
         });
         c.on('data', data => handleMessage(data));
         c.on('close', () => {
             if (matchActive && !gameOver) {
                 showToast('상대방의 연결이 끊어졌습니다! 부전승 처리됩니다.');
-                finishPvPMatch(true, '상대방 연결 종료');
+                finishDuelMatch(true, '상대방 연결 종료');
             } else if (connected) {
                 showToast('상대방이 방을 나갔습니다.');
                 closeLobby();
             }
         });
-        c.on('error', () => {
-            showToast('통신 연결이 불안정합니다.');
-        });
+        c.on('error', () => showToast('통신 연결이 불안정합니다.'));
     }
 
-    function showConnectedView() {
+    function showFriendlyConnectedView() {
         const me = myProfile();
         document.getElementById('pvp-tab-bar').style.display = 'none';
         document.getElementById('pvp-view-create').style.display = 'none';
@@ -3103,11 +3210,8 @@ const PvP = (() => {
     function copyRoomCode() {
         if (!roomCode) return;
         const ta = document.createElement('textarea');
-        ta.value = roomCode;
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
+        ta.value = roomCode; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        document.body.appendChild(ta); ta.select();
         try { document.execCommand('copy'); } catch {}
         document.body.removeChild(ta);
         SFX.equip();
@@ -3123,10 +3227,10 @@ const PvP = (() => {
 
     function startBotPractice() {
         cleanupNetwork();
-        isBot = true;
-        isHost = true;
-        connected = true;
-        oppProfile = { nickname: '헥스텍 AI 봇', avatar: '🤖', tierName: '플래티넘 AI' };
+        isRankedSession = false;
+        isBot = true; isHost = true; connected = true;
+        const myIdx = getTierIndexByLp(clientState.rankedLp);
+        oppProfile = { nickname: '헥스텍 AI 봇', avatar: '🤖', tierIdx: Math.min(4, Math.max(2, myIdx)), tierName: '연습 AI', lp: 0, isAi: true };
         SFX.start();
         beginCountdownAndPlay();
     }
@@ -3136,39 +3240,42 @@ const PvP = (() => {
         const mySession = countdownSession;
 
         document.getElementById('pvp-lobby-overlay').classList.remove('active');
+        document.getElementById('ranked-lobby-overlay').classList.remove('active');
         document.getElementById('gameover-overlay').classList.remove('active');
         document.getElementById('pause-overlay').classList.remove('active');
         document.getElementById('quiz-overlay').classList.remove('active');
         document.getElementById('shop-overlay').classList.remove('active');
 
-        activeMatchMode = 'pvp';
+        activeMatchMode = isRankedSession ? 'ranked' : 'pvp';
         matchActive = true;
         incomingGarbage = 0;
-        oppScore = 0;
-        oppLines = 0;
+        oppScore = 0; oppLines = 0;
         oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
         oppCurrent = null;
 
         switchToScreen('game-screen');
         BGM.start('game');
 
-        document.getElementById('pvp-opponent-panel').classList.add('active');
+        const oppPanel = document.getElementById('pvp-opponent-panel');
+        oppPanel.classList.add('active');
+        oppPanel.classList.toggle('ranked-theme', isRankedSession);
         document.getElementById('pvp-garbage-gauge').classList.add('active');
+
+        const oppTier = TIERS[oppProfile.tierIdx] || TIERS[0];
         document.getElementById('opp-avatar').innerText = oppProfile.avatar;
         document.getElementById('opp-name').innerText = oppProfile.nickname;
-        document.getElementById('opp-score-txt').innerText = '0점 · 0줄';
-        document.getElementById('opp-status-pill').innerText = isBot ? '🤖 AI 대전' : `방 ${roomCode}`;
+        document.getElementById('opp-score-txt').innerText = isRankedSession
+            ? `${oppTier.name} · 0점`
+            : '0점 · 0줄';
+        document.getElementById('opp-status-pill').innerText = isRankedSession
+            ? (isBot ? `🏆 ${oppTier.name} AI` : `🏆 랭크 · ${oppTier.name}`)
+            : (isBot ? '🤖 친선 AI' : `방 ${roomCode}`);
 
-        // 레이아웃 리플로우 완료 후 캔버스 크기 재계산
         resetGame();
         resizeCanvases();
-        requestAnimationFrame(() => {
-            resizeCanvases();
-            drawOpponentBoard();
-        });
+        requestAnimationFrame(() => { resizeCanvases(); drawOpponentBoard(); });
         updateGarbageGauge();
 
-        // 3 - 2 - 1 - FIGHT! 카운트다운
         const cdOverlay = document.getElementById('pvp-countdown-overlay');
         const cdText = document.getElementById('pvp-countdown-text');
         cdOverlay.classList.add('active');
@@ -3185,13 +3292,10 @@ const PvP = (() => {
             void cdText.offsetWidth;
             cdText.style.animation = 'countPop 0.8s ease-out';
 
-            if (idx < 3) SFX.click();
-            else SFX.rankUp();
-
+            if (idx < 3) SFX.click(); else SFX.rankUp();
             idx++;
-            if (idx < steps.length) {
-                setTimeout(nextStep, 750);
-            } else {
+            if (idx < steps.length) setTimeout(nextStep, 750);
+            else {
                 setTimeout(() => {
                     if (mySession !== countdownSession) return;
                     cdOverlay.classList.remove('active');
@@ -3209,10 +3313,9 @@ const PvP = (() => {
     function handleMessage(msg) {
         if (!msg || !msg.type) return;
         if (msg.type === 'hello' && msg.profile) {
-            oppProfile = msg.profile;
-            document.getElementById('pvp-opp-av').innerText = oppProfile.avatar;
-            document.getElementById('pvp-opp-nm').innerText = oppProfile.nickname;
-            document.getElementById('pvp-opp-tr').innerText = oppProfile.tierName;
+            oppProfile = { ...oppProfile, ...msg.profile, isAi: false };
+            if (isRankedSession) showRankedConnectedView();
+            else showFriendlyConnectedView();
             document.getElementById('opp-avatar').innerText = oppProfile.avatar;
             document.getElementById('opp-name').innerText = oppProfile.nickname;
         } else if (msg.type === 'start' || msg.type === 'rematch_start') {
@@ -3222,7 +3325,10 @@ const PvP = (() => {
             oppCurrent = msg.current || null;
             oppScore = msg.score || 0;
             oppLines = msg.lines || 0;
-            document.getElementById('opp-score-txt').innerText = `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
+            const oppTier = TIERS[oppProfile.tierIdx] || TIERS[0];
+            document.getElementById('opp-score-txt').innerText = isRankedSession
+                ? `${oppTier.name} · ${oppScore.toLocaleString()}점`
+                : `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
             drawOpponentBoard();
         } else if (msg.type === 'attack') {
             const amt = Math.max(1, Math.min(8, msg.amount || 1));
@@ -3230,7 +3336,7 @@ const PvP = (() => {
         } else if (msg.type === 'gameover') {
             oppScore = msg.score ?? oppScore;
             oppLines = msg.lines ?? oppLines;
-            finishPvPMatch(true, '상대방 게임 오버');
+            finishDuelMatch(true, '상대방 게임 오버');
         } else if (msg.type === 'rematch_req') {
             showToast('⚔️ 상대방이 재대결을 요청했습니다! 다시 도전 버튼을 눌러 수락하세요.');
             const retryBtn = document.getElementById('gameover-retry-btn');
@@ -3239,7 +3345,7 @@ const PvP = (() => {
     }
 
     function syncState(force = false) {
-        if (activeMatchMode !== 'pvp' || !matchActive || isBot || !conn || !connected) return;
+        if (!isDuelMode() || !matchActive || isBot || !conn || !connected) return;
         const now = performance.now();
         if (!force && now - lastSyncTime < 120) return;
         lastSyncTime = now;
@@ -3255,9 +3361,9 @@ const PvP = (() => {
     }
 
     function sendAttack(amount, reason = '') {
-        if (activeMatchMode !== 'pvp' || !matchActive || amount <= 0) return;
+        if (!isDuelMode() || !matchActive || amount <= 0) return;
 
-        // 1. 내 수신 대기 방해 줄 먼저 상쇄(카운터)
+        // 1. 수신 대기 중인 방해 줄 우선 상쇄(카운터)
         let remaining = amount;
         if (incomingGarbage > 0) {
             const canceled = Math.min(incomingGarbage, remaining);
@@ -3289,14 +3395,12 @@ const PvP = (() => {
         floatingTexts.push({ x: boardCanvas.width / 2, y: boardCanvas.height * 0.25, text: `⚠️ +${amount}줄 피격!`, life: 1 });
     }
 
-    // [수정] lockPiece()에서 새 블록 생성 직전에 호출 — 이전 current와 충돌 검사하지 않고 최상단 밀림 여부만 검사
     function applyPendingGarbage() {
-        if (activeMatchMode !== 'pvp' || incomingGarbage <= 0) return false;
+        if (!isDuelMode() || incomingGarbage <= 0) return false;
         const count = incomingGarbage;
         incomingGarbage = 0;
         updateGarbageGauge();
 
-        // 최상단 줄이 천장 밖으로 밀려나는지 검사
         let toppedOut = false;
         for (let i = 0; i < count; i++) {
             if (grid[i] && grid[i].some(cell => cell !== null)) {
@@ -3334,10 +3438,10 @@ const PvP = (() => {
         if (!isBot && conn && connected) {
             try { conn.send({ type: 'gameover', score, lines }); } catch {}
         }
-        finishPvPMatch(false, '내 보드 가득 참');
+        finishDuelMatch(false, '내 보드 가득 참');
     }
 
-    function finishPvPMatch(didWin, reasonText) {
+    function finishDuelMatch(didWin, reasonText) {
         if (!matchActive) return;
         matchActive = false;
         gameOver = true;
@@ -3350,20 +3454,109 @@ const PvP = (() => {
         document.getElementById('pause-overlay').classList.remove('active');
         document.getElementById('pvp-countdown-overlay').classList.remove('active');
 
-        const bonusXp = didWin ? 120 : 40;
-        const lpGain = didWin ? 300 : 0;
-        clientState.passXp += bonusXp;
+        const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+        const oppTier = TIERS[oppTierIdx] || TIERS[0];
 
-        let rankUpHtml = '';
+        if (isRankedSession) {
+            // === 랭크 1:1 대전 결과: 티어 격차 LP 보상 & 상위 티어 패배 시 즉시 강등 ===
+            const prevLp = clientState.rankedLp;
+            const prevTierIdx = getTierIndexByLp(prevLp);
+            const stakes = calculateRankedStakes(prevLp, oppTierIdx);
+            const bonusXp = didWin ? 130 : 45;
+            clientState.passXp += bonusXp;
+
+            let newLp = prevLp;
+            let lpDelta = 0;
+            let lpDisplayText = '';
+            let promoted = false;
+            let demoted = false;
+
+            if (didWin) {
+                clientState.rankedWins = (clientState.rankedWins || 0) + 1;
+                newLp = stakes.winTargetLp;
+                lpDelta = stakes.winGain;
+                lpDisplayText = `+${stakes.winGain} LP`;
+            } else {
+                clientState.rankedLosses = (clientState.rankedLosses || 0) + 1;
+                newLp = stakes.loseTargetLp;
+                lpDelta = stakes.loseDelta;
+                lpDisplayText = prevLp === 0
+                    ? `${stakes.displayLoss} LP 적용 (최소 0 LP)`
+                    : `${lpDelta} LP`;
+            }
+
+            clientState.rankedLp = newLp;
+            const newTierIdx = getTierIndexByLp(newLp);
+            const prevTier = TIERS[prevTierIdx];
+            const newTier = TIERS[newTierIdx];
+            promoted = newTierIdx > prevTierIdx;
+            demoted = newTierIdx < prevTierIdx;
+
+            const today = new Date().toLocaleDateString('ko-KR');
+            clientState.rankedHistory.unshift({
+                win: didWin,
+                demoted,
+                oppName: oppProfile.nickname,
+                oppTier: oppTier.name,
+                score,
+                lines,
+                lpDelta: didWin ? stakes.winGain : (prevLp === 0 ? stakes.displayLoss : lpDelta),
+                date: today
+            });
+            clientState.rankedHistory = clientState.rankedHistory.slice(0, 5);
+            saveClientState();
+            updateLobbyUI();
+
+            if (promoted) SFX.rankUp();
+            else if (demoted) SFX.demote();
+            else if (didWin) SFX.claim();
+            else SFX.gameOver();
+
+            let tierBannerHtml = '';
+            if (promoted) {
+                tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(250,204,21,0.18); border:1.5px solid #fde047; color:#fef08a; font-weight:900;">
+                    🎉 티어 승급! ${prevTier.name} → ${newTier.name}
+                </div>`;
+            } else if (demoted) {
+                const demoteReason = stakes.instantDemote
+                    ? `상위 티어 패배 패널티 (${lpDelta} LP 하락 · 즉시 강등)`
+                    : `LP 하락으로 기준 미만 (${lpDelta} LP)`;
+                tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(225,29,72,0.22); border:1.5px solid #fb7185; color:#fecdd3; font-weight:900;">
+                    ⬇️ 강등! ${prevTier.name} → ${newTier.name}<br><span style="font-size:11px; font-weight:700;">(${demoteReason})</span>
+                </div>`;
+            }
+
+            const bonusNote = didWin && stakes.diff > 0
+                ? `<span style="color:#fde047; font-size:11px;"> (상위 +${stakes.diff}티어 격파 보너스 포함!)</span>`
+                : '';
+
+            document.getElementById('gameover-title').innerText = didWin ? '🏆 랭크 대전 승리!' : (demoted ? '⬇️ 랭크 패배 · 강등' : '💀 랭크 대전 패배');
+            document.getElementById('gameover-summary').innerHTML = `
+                <div style="font-size:14px; font-weight:900; color:${didWin ? '#4dff88' : '#fb7185'}; margin-bottom:8px;">
+                    ${didWin ? '상대를 제압하고 랭크 승리!' : '아쉽게 패배했습니다!'} (${reasonText})
+                </div>
+                <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:8px; font-size:12px;">
+                    <span>${createTierWingSvg(newTier, 22)} <b>${newTier.name}</b> (${newLp} LP)</span>
+                    <span style="color:#94a3b8;">vs</span>
+                    <span>${createTierWingSvg(oppTier, 22)} <b>${oppTier.name}</b></span>
+                </div>
+                LP 변동: <b style="font-size:16px; color:${didWin ? '#4dff88' : '#fb7185'};">${lpDisplayText}</b>${bonusNote}<br>
+                나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b><br>
+                ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b> · 시즌 3 전적: <b>${clientState.rankedWins}승 ${clientState.rankedLosses}패</b>
+                ${tierBannerHtml}
+            `;
+            const retryBtn = document.getElementById('gameover-retry-btn');
+            if (retryBtn) retryBtn.innerText = isBot ? '⚔️ 다음 랭크 매칭' : '⚔️ 랭크 재대결';
+            document.getElementById('gameover-overlay').classList.add('active');
+            return;
+        }
+
+        // === 친선 PvP 대전 결과 (티어 LP 미반영) ===
+        const bonusXp = didWin ? 100 : 35;
+        clientState.passXp += bonusXp;
         if (didWin) {
-            const prevIdx = getTierIndexByLp(clientState.rankedLp);
-            clientState.rankedLp += lpGain;
-            const newIdx = getTierIndexByLp(clientState.rankedLp);
             clientState.pvpWins = (clientState.pvpWins || 0) + 1;
             SFX.rankUp();
-            if (newIdx > prevIdx) {
-                rankUpHtml = `<div style="color:#fde047; font-weight:900; margin-top:6px;">🎉 승급! ${TIERS[newIdx].name} 티어 달성!</div>`;
-            }
         } else {
             clientState.pvpLosses = (clientState.pvpLosses || 0) + 1;
             SFX.gameOver();
@@ -3371,15 +3564,13 @@ const PvP = (() => {
         saveClientState();
         updateLobbyUI();
 
-        document.getElementById('gameover-title').innerText = didWin ? '🏆 PvP 승리!' : '💀 PvP 패배';
+        document.getElementById('gameover-title').innerText = didWin ? '🏆 친선 PvP 승리!' : '💀 친선 PvP 패배';
         document.getElementById('gameover-summary').innerHTML = `
             <div style="font-size:15px; font-weight:900; color:${didWin ? '#4dff88' : '#fb7185'}; margin-bottom:8px;">
                 ${didWin ? '상대방을 제압하고 승리했습니다!' : '아쉽게 패배했습니다!'} (${reasonText})
             </div>
             나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b> (${oppLines}줄)<br>
-            ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b>${didWin ? ` · 🏆 랭크 보너스: <b style="color:#facc15;">+${lpGain} LP</b>` : ''}<br>
-            통산 PvP 전적: <b>${clientState.pvpWins}승 ${clientState.pvpLosses}패</b>
-            ${rankUpHtml}
+            ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b> · 친선 PvP 전적: <b>${clientState.pvpWins}승 ${clientState.pvpLosses}패</b>
         `;
         const retryBtn = document.getElementById('gameover-retry-btn');
         if (retryBtn) retryBtn.innerText = isBot ? '🔄 AI 재대결' : '⚔️ 재대결';
@@ -3388,7 +3579,14 @@ const PvP = (() => {
 
     function requestRematch() {
         if (isBot) {
-            beginCountdownAndPlay();
+            if (isRankedSession) {
+                // 랭크 AI 재도전 시 내 최신 티어에 맞는 새로운 라이벌 매칭
+                document.getElementById('gameover-overlay').classList.remove('active');
+                openRankedLobby();
+                matchTierAiNow();
+            } else {
+                beginCountdownAndPlay();
+            }
             return;
         }
         if (!conn || !connected) {
@@ -3414,7 +3612,7 @@ const PvP = (() => {
         ctx.fillStyle = '#060812';
         ctx.fillRect(0, 0, c.width, c.height);
 
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.12)';
+        ctx.strokeStyle = isRankedSession ? 'rgba(245, 158, 11, 0.14)' : 'rgba(244, 63, 94, 0.12)';
         ctx.lineWidth = 1;
         for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * sz, 0); ctx.lineTo(x * sz, c.height); ctx.stroke(); }
         for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * sz); ctx.lineTo(c.width, y * sz); ctx.stroke(); }
@@ -3442,11 +3640,9 @@ const PvP = (() => {
         }
     }
 
-    // [개선] 스마트 AI 연습 봇 — 휴리스틱으로 최적 위치를 찾아 배치하고 실제 줄을 채워 제거
-    function evaluateBotPlacement(cells, px, py) {
-        let holes = 0;
-        let aggHeight = 0;
-        let completeLines = 0;
+    // 티어별 AI 휴리스틱 평가 (노이즈가 낮을수록 정교하고 빈틈없이 쌓음)
+    function evaluateBotPlacement(cells, px, py, noise) {
+        let holes = 0, aggHeight = 0, bumpiness = 0, completeLines = 0;
         const temp = oppGrid.map(r => [...r]);
         for (const [cx, cy] of cells) {
             const gx = px + cx, gy = py + cy;
@@ -3455,23 +3651,47 @@ const PvP = (() => {
         for (let y = 0; y < ROWS; y++) {
             if (temp[y].every(c => c !== null)) completeLines++;
         }
+        const colHeights = [];
         for (let x = 0; x < COLS; x++) {
-            let blockSeen = false;
+            let blockSeen = false, colH = 0;
             for (let y = 0; y < ROWS; y++) {
                 if (temp[y][x]) {
-                    if (!blockSeen) { aggHeight += (ROWS - y); blockSeen = true; }
+                    if (!blockSeen) { colH = ROWS - y; aggHeight += colH; blockSeen = true; }
                 } else if (blockSeen) {
                     holes++;
                 }
             }
+            colHeights.push(colH);
         }
-        return completeLines * 12 - holes * 5.2 - aggHeight * 0.45 + (Math.random() * 1.4);
+        for (let x = 0; x < COLS - 1; x++) bumpiness += Math.abs(colHeights[x] - colHeights[x + 1]);
+
+        const lineWeight = completeLines >= 2 ? completeLines * 18 : completeLines * 9;
+        return lineWeight - holes * 5.8 - aggHeight * 0.52 - bumpiness * 0.28 + (Math.random() - 0.5) * noise * 2;
+    }
+
+    function getBotRotations(key, maxCount) {
+        const base = SHAPES[key].cells.map(c => [...c]);
+        if (key === 'O') return [base];
+        const results = [base];
+        let cur = base;
+        for (let r = 1; r < maxCount; r++) {
+            const pivot = cur[key === 'I' ? 1 : 2] || cur[1];
+            const next = cur.map(([cx, cy]) => [pivot[0] - (cy - pivot[1]), pivot[1] + (cx - pivot[0])]);
+            const minX = Math.min(...next.map(c => c[0])), minY = Math.min(...next.map(c => c[1]));
+            cur = next.map(([cx, cy]) => [cx - minX, cy - minY]);
+            results.push(cur);
+        }
+        return results;
     }
 
     function startBotLoop() {
         stopBot();
         botGarbageQueue = 0;
         botBag = [...SHAPE_KEYS].sort(() => Math.random() - 0.5);
+
+        const aiTierIdx = Math.max(0, Math.min(TIER_AI_PROFILES.length - 1, oppProfile.tierIdx || 0));
+        const aiCfg = TIER_AI_PROFILES[aiTierIdx];
+        const oppTier = TIERS[aiTierIdx] || TIERS[0];
 
         botTimer = setInterval(() => {
             if (!matchActive || !isBot) { stopBot(); return; }
@@ -3481,7 +3701,7 @@ const PvP = (() => {
                 const gap = Math.floor(Math.random() * COLS);
                 for (let g = 0; g < botGarbageQueue; g++) {
                     if (oppGrid[0].some(c => c !== null)) {
-                        finishPvPMatch(true, 'AI 봇 격파!');
+                        finishDuelMatch(true, `${oppTier.name} AI 격파!`);
                         return;
                     }
                     oppGrid.shift();
@@ -3493,15 +3713,11 @@ const PvP = (() => {
                 drawOpponentBoard();
             }
 
-            // 2. 7-bag에서 블록 선택 후 최적 위치 계산
+            // 2. 7-bag에서 블록 선택 후 티어 난이도에 맞춰 최적 위치 탐색
             if (botBag.length === 0) botBag = [...SHAPE_KEYS].sort(() => Math.random() - 0.5);
             const key = botBag.shift();
             const shape = SHAPES[key];
-
-            // 회전 후보 생성 (0도, 90도)
-            const rot0 = shape.cells.map(c => [...c]);
-            const rot1 = key === 'O' ? rot0 : rot0.map(([cx, cy]) => [2 - cy, cx]);
-            const candidates = key === 'O' ? [rot0] : [rot0, rot1];
+            const candidates = getBotRotations(key, aiCfg.rotCount);
 
             let best = null;
             for (const cells of candidates) {
@@ -3519,13 +3735,13 @@ const PvP = (() => {
                         py++;
                     }
                     if (py < 0) continue;
-                    const sc = evaluateBotPlacement(cells, px, py);
+                    const sc = evaluateBotPlacement(cells, px, py, aiCfg.noise);
                     if (!best || sc > best.sc) best = { cells, px, py, sc };
                 }
             }
 
             if (!best) {
-                finishPvPMatch(true, 'AI 봇 격파!');
+                finishDuelMatch(true, `${oppTier.name} AI 격파!`);
                 return;
             }
 
@@ -3543,11 +3759,10 @@ const PvP = (() => {
                 }
                 oppCurrent = null;
                 if (toppedOut) {
-                    finishPvPMatch(true, 'AI 봇 격파!');
+                    finishDuelMatch(true, `${oppTier.name} AI 격파!`);
                     return;
                 }
 
-                // 3. 실제 완성된 줄 제거 및 반격
                 let cleared = 0;
                 for (let y = ROWS - 1; y >= 0; y--) {
                     if (oppGrid[y].every(c => c !== null)) {
@@ -3562,41 +3777,69 @@ const PvP = (() => {
                     oppScore += [0, 100, 300, 500, 800][cleared] || cleared * 200;
                     const atk = [0, 0, 1, 2, 4][cleared] || 0;
                     if (atk > 0) {
-                        document.getElementById('opp-status-pill').innerText = `🔥 AI ${atk}줄 공격!`;
-                        receiveAttack(atk, 'AI 봇 공격');
+                        document.getElementById('opp-status-pill').innerText = `🔥 ${oppTier.name} AI ${atk}줄 공격!`;
+                        receiveAttack(atk, `${oppTier.name} AI 공격`);
                     } else {
-                        document.getElementById('opp-status-pill').innerText = '🤖 AI 대전 중';
+                        document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${oppTier.name} AI` : '🤖 친선 AI';
                     }
                 } else {
                     oppScore += 20;
-                    document.getElementById('opp-status-pill').innerText = '🤖 AI 대전 중';
+                    document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${oppTier.name} AI` : '🤖 친선 AI';
                 }
-                document.getElementById('opp-score-txt').innerText = `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
+                document.getElementById('opp-score-txt').innerText = isRankedSession
+                    ? `${oppTier.name} · ${oppScore.toLocaleString()}점`
+                    : `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
                 drawOpponentBoard();
-            }, 220);
-        }, 950);
+            }, Math.min(200, Math.floor(aiCfg.interval * 0.25)));
+        }, aiCfg.interval);
     }
 
     function stopBot() {
         if (botTimer) { clearInterval(botTimer); botTimer = null; }
     }
 
-    function leavePvP() {
-        if (matchActive && !isBot && conn && connected) {
-            try { conn.send({ type: 'gameover', score, lines }); } catch {}
+    function leavePvP(forfeitIfActive = false) {
+        if (forfeitIfActive && matchActive && !gameOver) {
+            // 대전 중 중도 포기 시 패배(랭크면 LP 차감 및 강등 규칙 적용) 처리
+            if (!isBot && conn && connected) {
+                try { conn.send({ type: 'gameover', score, lines }); } catch {}
+            }
+            if (isRankedSession) {
+                const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+                const stakes = calculateRankedStakes(clientState.rankedLp, oppTierIdx);
+                const prevTier = TIERS[stakes.myTierIdx];
+                clientState.rankedLp = stakes.loseTargetLp;
+                clientState.rankedLosses = (clientState.rankedLosses || 0) + 1;
+                const newTier = TIERS[getTierIndexByLp(clientState.rankedLp)];
+                const demoted = newTier.id !== prevTier.id;
+                clientState.rankedHistory.unshift({
+                    win: false, demoted,
+                    oppName: oppProfile.nickname, oppTier: (TIERS[oppTierIdx] || TIERS[0]).name,
+                    score, lines, lpDelta: stakes.loseDelta,
+                    date: new Date().toLocaleDateString('ko-KR')
+                });
+                clientState.rankedHistory = clientState.rankedHistory.slice(0, 5);
+                saveClientState();
+                showToast(demoted
+                    ? `⬇️ 랭크 중도 포기 (${stakes.loseDelta} LP · ${newTier.name} 강등!)`
+                    : `💀 랭크 중도 포기 (${stakes.displayLoss} LP)`);
+            }
         }
         cleanupNetwork();
         document.getElementById('pvp-opponent-panel').classList.remove('active');
+        document.getElementById('pvp-opponent-panel').classList.remove('ranked-theme');
         document.getElementById('pvp-garbage-gauge').classList.remove('active');
         document.getElementById('pvp-countdown-overlay').classList.remove('active');
     }
 
     return {
-        openLobby, closeLobby, switchTab, joinRoom, copyRoomCode,
-        hostStartMatch, startBotPractice, syncState, sendAttack,
-        applyPendingGarbage, notifyMyGameOver, requestRematch,
-        drawOpponentBoard, leavePvP,
-        isMatchActive: () => matchActive
+        openLobby, openRankedLobby, switchRankedTab, startRankedAutoQueue,
+        matchTierAiNow, confirmRankedStart, joinRankedCode, closeLobby,
+        switchTab, joinRoom, copyRoomCode, hostStartMatch, startBotPractice,
+        syncState, sendAttack, applyPendingGarbage, notifyMyGameOver,
+        requestRematch, drawOpponentBoard, leavePvP,
+        isMatchActive: () => matchActive,
+        isRanked: () => isRankedSession
     };
 })();
 
@@ -3700,7 +3943,14 @@ function createPiece(key) {
 }
 
 function launchGameFromLobby() {
-    if (clientState.selectedMode === 'pvp') {
+    const mode = clientState.selectedMode || 'ranked';
+    if (mode === 'ranked') {
+        SFX.playClick();
+        closeModeSelectOverlay(true);
+        PvP.openRankedLobby();
+        return;
+    }
+    if (mode === 'pvp') {
         SFX.playClick();
         closeModeSelectOverlay(true);
         PvP.openLobby();
@@ -3709,8 +3959,9 @@ function launchGameFromLobby() {
 
     SFX.start();
     closeModeSelectOverlay(true);
-    activeMatchMode = clientState.selectedMode || 'ranked';
+    activeMatchMode = mode;
     document.getElementById('pvp-opponent-panel').classList.remove('active');
+    document.getElementById('pvp-opponent-panel').classList.remove('ranked-theme');
     document.getElementById('pvp-garbage-gauge').classList.remove('active');
     switchToScreen('game-screen');
     BGM.start('game');
@@ -3727,11 +3978,8 @@ function launchGameFromLobby() {
 }
 
 function handleGameOverRetry() {
-    if (activeMatchMode === 'pvp') {
-        PvP.requestRematch();
-    } else {
-        restartCurrentMatch();
-    }
+    if (isDuelMode()) PvP.requestRematch();
+    else restartCurrentMatch();
 }
 
 function restartCurrentMatch() {
@@ -3748,8 +3996,8 @@ function restartCurrentMatch() {
 function returnToLobby() {
     running = false;
     SFX.back();
-    if (activeMatchMode === 'pvp') {
-        PvP.leavePvP();
+    if (isDuelMode()) {
+        PvP.leavePvP(true);
     }
     document.getElementById('gameover-overlay').classList.remove('active');
     document.getElementById('pause-overlay').classList.remove('active');
@@ -3762,15 +4010,15 @@ function openPauseModal() {
     if (gameOver) { returnToLobby(); return; }
     SFX.pause();
     const restartBtn = document.getElementById('pause-restart-btn');
-    if (activeMatchMode === 'pvp') {
-        document.getElementById('pause-desc').innerText = 'PvP 대전 중입니다. 로비로 나가면 패배 처리됩니다.';
+    if (isDuelMode()) {
+        document.getElementById('pause-desc').innerText = activeMatchMode === 'ranked'
+            ? '⚠️ 랭크 1:1 대전 진행 중입니다! 로비로 나가면 패배(강등 위험) 처리됩니다.'
+            : 'PvP 친선 대전 중입니다. 로비로 나가면 기권 처리됩니다.';
         if (restartBtn) restartBtn.style.display = 'none';
     } else {
         running = false;
         if (restartBtn) restartBtn.style.display = 'block';
-        document.getElementById('pause-desc').innerText = activeMatchMode === 'ranked'
-            ? '랭크 게임을 계속 진행하시겠습니까?'
-            : '게임을 계속 진행하시겠습니까?';
+        document.getElementById('pause-desc').innerText = '게임을 계속 진행하시겠습니까?';
     }
     document.getElementById('pause-overlay').classList.add('active');
 }
@@ -3884,8 +4132,7 @@ function lockPiece(fromHardDrop = false) {
         grid[gy][gx] = current.color;
     }
     const cleared = clearLines();
-    // PvP: 줄을 지우지 못했을 때 대기 중인 방해 줄이 바닥에서 올라옴
-    if (activeMatchMode === 'pvp' && cleared === 0) {
+    if (isDuelMode() && cleared === 0) {
         const topped = PvP.applyPendingGarbage();
         if (topped) return;
     }
@@ -3946,8 +4193,7 @@ function clearLines() {
         floatingTexts.push({ x: boardCanvas.width / 2, y: (midY + 0.5) * cellSize, text: `${labels[cleared]} +${points}`, life: 1 });
         if (clientState.settings.shake) { shakeTime = 160 + cleared * 40; shakeMag = 2 + cleared * 1.5; }
 
-        // PvP: 2줄->1줄, 3줄->2줄, 4줄(테트리스)->4줄 방해 줄 공격 및 상쇄
-        if (activeMatchMode === 'pvp') {
+        if (isDuelMode()) {
             const attackTable = [0, 0, 1, 2, 4];
             const atk = attackTable[cleared] || 0;
             if (atk > 0) PvP.sendAttack(atk, labels[cleared]);
@@ -4008,7 +4254,7 @@ function answerQuiz(i) {
         clientState.passXp += 20;
         clientState.dailyMission.quizCorrectToday++;
         SFX.correct();
-        if (activeMatchMode === 'pvp') {
+        if (isDuelMode()) {
             PvP.sendAttack(2, '과학 퀴즈 정답');
             fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 &amp; 상대에게 2줄 공격!</span>`;
         } else {
@@ -4048,7 +4294,6 @@ function removeBestRow() {
     PvP.syncState(true);
 }
 
-// [수정] 퀴즈 오답 시 방해 줄 추가 — 최상단 밀림 체크 및 현재 블록 안전 상승 처리
 function addGarbageRow() {
     const toppedOut = grid[0].some(c => c !== null);
     grid.shift();
@@ -4067,7 +4312,7 @@ function addGarbageRow() {
 
 function openInGameShop() {
     if (gameOver || !current) return;
-    if (activeMatchMode !== 'pvp') running = false;
+    if (!isDuelMode()) running = false;
     SFX.modalOpen();
     renderInGameShop();
     document.getElementById('shop-overlay').classList.add('active');
@@ -4118,7 +4363,7 @@ function useItem(id) {
 
 function triggerGameOver() {
     if (gameOver) return;
-    if (activeMatchMode === 'pvp') {
+    if (isDuelMode()) {
         PvP.notifyMyGameOver();
         return;
     }
@@ -4129,33 +4374,15 @@ function triggerGameOver() {
         clientState.passXp += speedBonusXp;
         matchXpEarned += speedBonusXp;
     }
-    const today = new Date().toLocaleDateString('ko-KR');
     const matchQuizAcc = matchQuizTotal > 0 ? Math.round((matchQuizCorrect / matchQuizTotal) * 100) : null;
     const quizLine = matchQuizTotal > 0
         ? `<br>🔬 퀴즈 정답률: <b style="color:#a78bfa;">${matchQuizAcc}%</b> (${matchQuizCorrect}/${matchQuizTotal})`
         : '';
 
-    let summaryHtml = `최종 점수: <b style="color:#ffd76b; font-size:17px;">${score.toLocaleString()}점</b> · <b style="color:#38f2ff;">${lines}줄</b> 제거${quizLine}<br>⚡ 획득 배틀패스 XP: <b style="color:#4dff88;">+${matchXpEarned} XP</b>`;
+    const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.normal;
+    const summaryHtml = `최종 점수: <b style="color:#ffd76b; font-size:17px;">${score.toLocaleString()}점</b> · <b style="color:#38f2ff;">${lines}줄</b> 제거${quizLine}<br>⚡ 획득 배틀패스 XP: <b style="color:#4dff88;">+${matchXpEarned} XP</b><div style="color:#94a3b8; margin-top:6px;">(${mObj.title} 완료)</div>`;
 
-    if (activeMatchMode === 'ranked') {
-        const prevIdx = getTierIndexByLp(clientState.rankedLp);
-        clientState.rankedLp += score;
-        const newIdx = getTierIndexByLp(clientState.rankedLp);
-        clientState.rankedScores.push({ score, lines, date: today });
-        clientState.rankedScores.sort((a, b) => b.score - a.score);
-        clientState.rankedScores = clientState.rankedScores.slice(0, 5);
-        summaryHtml += `<br>🏆 랭크 LP 획득: <b style="color:#facc15;">+${score.toLocaleString()} LP</b> (총 ${clientState.rankedLp.toLocaleString()} LP)`;
-        if (newIdx > prevIdx) {
-            SFX.rankUp();
-            summaryHtml += `<div style="color:#4dff88; font-weight:bold; margin-top:8px;">🎉 승급! ${TIERS[newIdx].name} 티어 달성!</div>`;
-        } else {
-            SFX.gameOver();
-        }
-    } else {
-        SFX.gameOver();
-        const mObj = GAME_MODES[activeMatchMode] || GAME_MODES.normal;
-        summaryHtml += `<div style="color:#94a3b8; margin-top:6px;">(${mObj.title} 완료)</div>`;
-    }
+    SFX.gameOver();
     saveClientState();
     document.getElementById('gameover-title').innerText = '💥 게임 오버';
     document.getElementById('gameover-retry-btn').innerText = '🔄 다시 도전';
@@ -4295,8 +4522,8 @@ function loop(t) {
     dropTimer += dt;
     elapsedPlayMs += dt;
 
-    // PvP 모드에서는 랜덤 시간 퀴즈 방해를 비활성화 (4줄 누적 시에만 출제)
-    if (activeMatchMode !== 'pvp') {
+    // 1:1 대전(랭크/PvP)에서는 랜덤 타이머 퀴즈 비활성화 (4줄 누적 시에만 출제)
+    if (!isDuelMode()) {
         quizTimerMs += dt;
         if (quizTimerMs >= nextQuizTimeMs) { draw(); triggerQuiz(); return; }
     }
@@ -4358,21 +4585,14 @@ boardCanvas.addEventListener('touchend', () => {
 
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+        const rankedLobby = document.getElementById('ranked-lobby-overlay');
+        if (rankedLobby && rankedLobby.classList.contains('active')) { PvP.closeLobby(); return; }
         const pvpLobby = document.getElementById('pvp-lobby-overlay');
-        if (pvpLobby && pvpLobby.classList.contains('active')) {
-            PvP.closeLobby();
-            return;
-        }
+        if (pvpLobby && pvpLobby.classList.contains('active')) { PvP.closeLobby(); return; }
         const modeOverlay = document.getElementById('mode-select-overlay');
-        if (modeOverlay && modeOverlay.classList.contains('active')) {
-            closeModeSelectOverlay();
-            return;
-        }
+        if (modeOverlay && modeOverlay.classList.contains('active')) { closeModeSelectOverlay(); return; }
         const clientModal = document.getElementById('client-modal-backdrop');
-        if (clientModal && clientModal.classList.contains('active')) {
-            closeClientModal();
-            return;
-        }
+        if (clientModal && clientModal.classList.contains('active')) { closeClientModal(); return; }
     }
     if (!running) return;
     if (e.key === 'ArrowLeft') moveLeft();
@@ -4391,11 +4611,17 @@ window.onload = function () {
     resizeCanvases();
     openWelcomeModalIfNeeded();
 
+    if (tierWasResetThisBoot) {
+        setTimeout(() => showToast('🔄 시즌 3.1 업데이트로 기존 티어와 전적 기록이 모두 초기화되었습니다!'), 500);
+    }
+
     const joinInp = document.getElementById('pvp-join-input');
     if (joinInp) {
-        joinInp.addEventListener('keydown', e => {
-            if (e.key === 'Enter') PvP.joinRoom();
-        });
+        joinInp.addEventListener('keydown', e => { if (e.key === 'Enter') PvP.joinRoom(); });
+    }
+    const rkJoinInp = document.getElementById('ranked-join-input');
+    if (rkJoinInp) {
+        rkJoinInp.addEventListener('keydown', e => { if (e.key === 'Enter') PvP.joinRankedCode(); });
     }
 };
 </script>
