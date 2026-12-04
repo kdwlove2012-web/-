@@ -810,6 +810,86 @@
         border-radius: 4px; padding: 1px 4px; margin-left: 4px; vertical-align: middle;
     }
 
+    /* 전체 랭킹 리더보드 스타일 */
+    .lb-filter-bar {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 6px; margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .lb-filter-pills { display: flex; gap: 6px; }
+    .lb-pill-btn {
+        background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.28);
+        color: #94a3b8; border-radius: 999px; padding: 5px 11px;
+        font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.16s;
+    }
+    .lb-pill-btn:hover { border-color: #f6e09c; color: #f8fafc; }
+    .lb-pill-btn.active {
+        background: rgba(56, 242, 255, 0.16); border-color: #38f2ff; color: #7efeff;
+    }
+    .lb-summary-card {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        background: linear-gradient(135deg, rgba(30, 58, 138, 0.42), rgba(15, 23, 42, 0.88));
+        border: 1.5px solid rgba(56, 242, 255, 0.52); border-radius: 12px;
+        padding: 11px 13px; margin-bottom: 10px;
+    }
+    .lb-list { display: flex; flex-direction: column; gap: 7px; }
+    .lb-row {
+        display: flex; align-items: center; gap: 10px;
+        background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px; padding: 9px 11px; transition: border-color 0.16s, background 0.16s;
+    }
+    .lb-row.rank-1 {
+        background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(120, 53, 15, 0.25));
+        border-color: rgba(250, 204, 21, 0.65);
+    }
+    .lb-row.rank-2 {
+        background: linear-gradient(135deg, rgba(203, 213, 225, 0.16), rgba(51, 65, 85, 0.24));
+        border-color: rgba(203, 213, 225, 0.55);
+    }
+    .lb-row.rank-3 {
+        background: linear-gradient(135deg, rgba(217, 119, 6, 0.18), rgba(67, 20, 7, 0.26));
+        border-color: rgba(245, 158, 11, 0.55);
+    }
+    .lb-row.is-me {
+        border-color: #38f2ff !important;
+        background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(30, 58, 138, 0.34)) !important;
+        box-shadow: 0 0 12px rgba(56, 242, 255, 0.28);
+    }
+    .lb-rank-num {
+        width: 30px; text-align: center; font-size: 14px; font-weight: 900;
+        color: #cbd5e1; flex-shrink: 0;
+    }
+    .lb-row.rank-1 .lb-rank-num { font-size: 18px; color: #fde047; }
+    .lb-row.rank-2 .lb-rank-num { font-size: 18px; color: #e2e8f0; }
+    .lb-row.rank-3 .lb-rank-num { font-size: 18px; color: #fbbf24; }
+    .lb-avatar {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: #101930; border: 1.5px solid rgba(200, 155, 60, 0.55);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 17px; flex-shrink: 0;
+    }
+    .lb-info { flex: 1; min-width: 0; }
+    .lb-name-line {
+        display: flex; align-items: center; gap: 5px;
+        font-size: 13px; font-weight: 800; color: #f8fafc;
+    }
+    .lb-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-sub-line {
+        display: flex; align-items: center; gap: 5px;
+        font-size: 11px; color: #94a3b8; margin-top: 2px;
+    }
+    .lb-lp-col { text-align: right; flex-shrink: 0; }
+    .lb-lp-val { font-size: 13px; font-weight: 900; color: #ffe49c; }
+    .lb-wr-val { font-size: 10px; color: #94a3b8; font-weight: 700; margin-top: 1px; }
+    .lb-me-badge {
+        font-size: 9px; font-weight: 900; color: #042f2e; background: #38f2ff;
+        padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+    }
+    .lb-user-badge {
+        font-size: 9px; font-weight: 900; color: #fef3c7; background: rgba(217, 119, 6, 0.65);
+        border: 1px solid rgba(253, 224, 71, 0.5);
+        padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+    }
+
     /* 토스트 알림 */
     #toast-msg {
         position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px);
@@ -1237,7 +1317,7 @@
 <!-- =========================================================
      공용 모달 / 오버레이 모음
 ========================================================= -->
-<!-- [신규] 랭크 게임 1:1 매칭 로비 오버레이 (실제 유저 큐 + 방 코드 + 티어 맞춤 AI) -->
+<!-- 랭크 게임 1:1 매칭 로비 오버레이 (실제 유저 큐 + 방 코드 + 티어 맞춤 AI) -->
 <div id="ranked-lobby-overlay" class="overlay-layer">
     <div class="modal-card" style="max-width:450px;">
         <div class="modal-head">
@@ -1257,7 +1337,7 @@
                         <span id="ranked-my-emblem"></span>
                         <div class="c-row-info">
                             <b id="ranked-my-info">플레이어 · 아이언</b>
-                            <span id="ranked-my-lp-info">0 LP · 다음 승급까지 100 LP</span>
+                            <span id="ranked-my-lp-info">0 LP · 다음 승급까지 150 LP</span>
                         </div>
                     </div>
                 </div>
@@ -2042,53 +2122,49 @@ const SFX = window.SFX;
 const BGM = window.BGM;
 
 /* =========================================================
-   [SECTION 1] 15단계 경쟁 랭크 티어 (티어당 100 LP), 티어별 AI, LP/강등 규칙
+   [SECTION 1] 10단계 경쟁 랭크 티어 (상향된 티어 컷: 아이언 0 ~ 챌린저 1,500 LP+), 티어별 AI, LP/강등 규칙
 ========================================================= */
-const CURRENT_RANKED_SEASON = 4; // 시즌 3.1: 패배 LP 하락/강등 규칙 확정 및 기존 기록 전체 초기화
+const CURRENT_RANKED_SEASON = 4; // 시즌 3.1: 10단계 티어(상향 티어 컷), 실제 유저 TOP 20 랭킹
 
+// 상위 5개 티어가 제거된 만큼 아이언~다이아 150 LP 간격, 마스터~챌린저 200 LP 간격으로 티어 컷 상향
 const TIERS = [
     { id: 'iron',        name: '아이언',       minLp: 0,    c1: '#645c5a', c2: '#3f3837', gem: '#948a88', apex: false },
-    { id: 'bronze',      name: '브론즈',       minLp: 100,  c1: '#b8734d', c2: '#6b3a22', gem: '#e59a6e', apex: false },
-    { id: 'silver',      name: '실버',         minLp: 200,  c1: '#cbd5e1', c2: '#64748b', gem: '#f1f5f9', apex: false },
-    { id: 'gold',        name: '골드',         minLp: 300,  c1: '#f6d365', c2: '#a16207', gem: '#fef08a', apex: false },
-    { id: 'platinum',    name: '플래티넘',     minLp: 400,  c1: '#38bdf8', c2: '#0e7490', gem: '#a5f3fc', apex: false },
-    { id: 'emerald',     name: '에메랄드',     minLp: 500,  c1: '#34d399', c2: '#047857', gem: '#a7f3d0', apex: false },
-    { id: 'diamond',     name: '다이아몬드',   minLp: 600,  c1: '#818cf8', c2: '#3730a3', gem: '#c7d2fe', apex: false },
-    { id: 'master',      name: '마스터',       minLp: 700,  c1: '#d946ef', c2: '#7e22ce', gem: '#f5d0fe', apex: false },
-    { id: 'grandmaster', name: '그랜드마스터', minLp: 800,  c1: '#f43f5e', c2: '#9f1239', gem: '#fda4af', apex: false },
-    { id: 'challenger',  name: '챌린저',       minLp: 900,  c1: '#fde047', c2: '#0284c7', gem: '#ffffff', apex: false },
-    // 상위 5개 APEX 티어
-    { id: 'legend',      name: '레전드',       minLp: 1000, c1: '#fb923c', c2: '#9a3412', gem: '#fef08a', apex: true },
-    { id: 'mythic',      name: '미스틱',       minLp: 1100, c1: '#c084fc', c2: '#4c1d95', gem: '#38f2ff', apex: true },
-    { id: 'immortal',    name: '이모탈',       minLp: 1200, c1: '#fb7185', c2: '#4c0519', gem: '#ffffff', apex: true },
-    { id: 'celestial',   name: '셀레스티얼',   minLp: 1300, c1: '#2dd4bf', c2: '#1e3a8a', gem: '#fef9c3', apex: true },
-    { id: 'eternal',     name: '이터널',       minLp: 1400, c1: '#fef08a', c2: '#7e22ce', gem: '#67e8f9', apex: true }
+    { id: 'bronze',      name: '브론즈',       minLp: 150,  c1: '#b8734d', c2: '#6b3a22', gem: '#e59a6e', apex: false },
+    { id: 'silver',      name: '실버',         minLp: 300,  c1: '#cbd5e1', c2: '#64748b', gem: '#f1f5f9', apex: false },
+    { id: 'gold',        name: '골드',         minLp: 450,  c1: '#f6d365', c2: '#a16207', gem: '#fef08a', apex: false },
+    { id: 'platinum',    name: '플래티넘',     minLp: 600,  c1: '#38bdf8', c2: '#0e7490', gem: '#a5f3fc', apex: false },
+    { id: 'emerald',     name: '에메랄드',     minLp: 750,  c1: '#34d399', c2: '#047857', gem: '#a7f3d0', apex: false },
+    { id: 'diamond',     name: '다이아몬드',   minLp: 900,  c1: '#818cf8', c2: '#3730a3', gem: '#c7d2fe', apex: false },
+    { id: 'master',      name: '마스터',       minLp: 1100, c1: '#d946ef', c2: '#7e22ce', gem: '#f5d0fe', apex: false },
+    { id: 'grandmaster', name: '그랜드마스터', minLp: 1300, c1: '#f43f5e', c2: '#9f1239', gem: '#fda4af', apex: false },
+    { id: 'challenger',  name: '챌린저',       minLp: 1500, c1: '#fde047', c2: '#0284c7', gem: '#ffffff', apex: true  }
 ];
 
-// 티어별 AI 난이도 프로파일 (속도, 배치 오차 노이즈, 회전 탐색 수)
+// 티어별 AI 난이도 프로파일 (아이언~챌린저 10단계, 대전 매칭 전용 · 순위표 미포함)
 const TIER_AI_PROFILES = [
-    { interval: 1620, noise: 6.4, rotCount: 2, label: '아이언 AI' },
-    { interval: 1460, noise: 5.2, rotCount: 2, label: '브론즈 AI' },
-    { interval: 1300, noise: 4.1, rotCount: 2, label: '실버 AI' },
-    { interval: 1150, noise: 3.1, rotCount: 4, label: '골드 AI' },
-    { interval: 1010, noise: 2.3, rotCount: 4, label: '플래티넘 AI' },
-    { interval: 890,  noise: 1.7, rotCount: 4, label: '에메랄드 AI' },
-    { interval: 780,  noise: 1.2, rotCount: 4, label: '다이아 AI' },
-    { interval: 680,  noise: 0.85, rotCount: 4, label: '마스터 AI' },
-    { interval: 590,  noise: 0.60, rotCount: 4, label: '그마 AI' },
-    { interval: 510,  noise: 0.42, rotCount: 4, label: '챌린저 AI' },
-    { interval: 445,  noise: 0.28, rotCount: 4, label: '레전드 AI' },
-    { interval: 390,  noise: 0.18, rotCount: 4, label: '미스틱 AI' },
-    { interval: 345,  noise: 0.10, rotCount: 4, label: '이모탈 AI' },
-    { interval: 305,  noise: 0.05, rotCount: 4, label: '셀레스티얼 AI' },
-    { interval: 270,  noise: 0.02, rotCount: 4, label: '이터널 AI' }
+    { interval: 1600, noise: 6.2, rotCount: 2, label: '아이언 AI' },
+    { interval: 1420, noise: 5.0, rotCount: 2, label: '브론즈 AI' },
+    { interval: 1250, noise: 3.9, rotCount: 2, label: '실버 AI' },
+    { interval: 1090, noise: 2.9, rotCount: 4, label: '골드 AI' },
+    { interval: 940,  noise: 2.1, rotCount: 4, label: '플래티넘 AI' },
+    { interval: 810,  noise: 1.5, rotCount: 4, label: '에메랄드 AI' },
+    { interval: 690,  noise: 1.0, rotCount: 4, label: '다이아 AI' },
+    { interval: 580,  noise: 0.65, rotCount: 4, label: '마스터 AI' },
+    { interval: 480,  noise: 0.35, rotCount: 4, label: '그마 AI' },
+    { interval: 390,  noise: 0.14, rotCount: 4, label: '챌린저 AI' }
 ];
 
 const AI_RIVAL_NAMES = [
     '블록깎는장인', '네온스택커', '티스핀마스터', '시안드롭KR', '헥스텍기사',
-    '속도광테트리스', '아케인블록', '미라클라인', '과학천재99', '이터널헌터',
+    '속도광테트리스', '아케인블록', '미라클라인', '과학천재99', '챌린저헌터',
     '퍼펙트클리어', '별빛테트로', '드래곤드롭', '냉철한전략가', '골든콤보'
 ];
+
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
 
 function getTierIndexByLp(lp) {
     let idx = 0;
@@ -2121,7 +2197,9 @@ function calculateRankedStakes(myLp, oppTierIdx) {
         // 내가 상대보다 높은 티어였는데 패배 -> 대폭 LP 하락 + 즉시 1단계 강등 보장
         instantDemote = true;
         const heavyLoss = 35 + Math.abs(diff) * 25; // 1티어 차 -60 LP, 2티어 차 -85 LP ...
-        const demoteCapLp = TIERS[myTierIdx - 1].minLp + 70;
+        // 상향된 티어 간격(150/200 LP)에 맞춰 직전 티어의 70% 지점으로 강등 상한 계산
+        const prevTierSpan = TIERS[myTierIdx].minLp - TIERS[myTierIdx - 1].minLp;
+        const demoteCapLp = TIERS[myTierIdx - 1].minLp + Math.round(prevTierSpan * 0.7);
         loseTargetLp = Math.max(0, Math.min(myLp - heavyLoss, demoteCapLp));
         rawLoss = Math.max(heavyLoss, myLp - loseTargetLp);
         loseTierIdx = getTierIndexByLp(loseTargetLp);
@@ -2241,6 +2319,7 @@ const DEFAULT_STATE = {
     quizCorrect: 0,
     pvpWins: 0,
     pvpLosses: 0,
+    seenPlayers: [],
     rankedHistory: [],
     rankedScores: [],
     normalScores: [],
@@ -2285,6 +2364,9 @@ function loadClientState() {
         if (!Array.isArray(merged.normalScores)) merged.normalScores = [];
         if (!Array.isArray(merged.purchaseHistory)) merged.purchaseHistory = [];
         if (!Array.isArray(merged.claimedPassLevels)) merged.claimedPassLevels = [];
+        if (!Array.isArray(merged.seenPlayers)) merged.seenPlayers = [];
+        // 순위표에는 AI가 포함되지 않도록 기존 저장 목록에서도 AI 항목 정리
+        merged.seenPlayers = merged.seenPlayers.filter(p => p && p.nickname && !p.isAi && !String(p.nickname).includes('[AI]'));
         if (typeof merged.settings.sound !== 'boolean') merged.settings.sound = true;
         if (typeof merged.settings.bgm !== 'boolean') merged.settings.bgm = true;
         if (!GAME_MODES[merged.selectedMode]) merged.selectedMode = 'ranked';
@@ -2613,9 +2695,86 @@ function openLoadoutSlotModal(slotType) {
    [SECTION 7] 클라이언트 공용 모달 (배틀패스 / 순위표 / 미션 / 패치노트)
 ========================================================= */
 let currentModalType = null;
+let rankingModalTab = 'global';
+let rankingModalFilter = 'top20';
+
+// AI를 제외한 실제 유저만 집계하고 TOP 20 목록과 전체 순위를 반환
+function getCombinedLeaderboard() {
+    const myName = (clientState.nickname || '플레이어').trim();
+    const map = new Map();
+
+    // P2P 랭크/PvP에서 실제로 만난 유저만 반영 (AI 완전 제외)
+    (clientState.seenPlayers || []).forEach(p => {
+        if (!p || !p.nickname || p.isAi || String(p.nickname).includes('[AI]')) return;
+        const cleanName = String(p.nickname).trim();
+        if (!cleanName || cleanName === myName) return;
+        map.set(cleanName, {
+            nickname: cleanName,
+            avatar: p.avatar || '🧩',
+            lp: Math.max(0, Number(p.lp) || 0),
+            wins: Number(p.wins) || 0,
+            losses: Number(p.losses) || 0,
+            isMe: false,
+            isRealUser: true
+        });
+    });
+
+    const myEntry = {
+        nickname: myName,
+        avatar: clientState.avatar || '🧩',
+        lp: clientState.rankedLp || 0,
+        wins: clientState.rankedWins || 0,
+        losses: clientState.rankedLosses || 0,
+        isMe: true,
+        isRealUser: true
+    };
+    map.set('__ME__', myEntry);
+
+    const list = Array.from(map.values());
+    list.sort((a, b) => {
+        if (b.lp !== a.lp) return b.lp - a.lp;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.isMe ? -1 : (b.isMe ? 1 : 0);
+    });
+    const rankedAll = list.map((item, idx) => ({ ...item, rank: idx + 1 }));
+    return {
+        all: rankedAll,
+        top20: rankedAll.slice(0, 20)
+    };
+}
+
+function switchRankingTab(tab) {
+    SFX.tab();
+    rankingModalTab = tab;
+    renderClientModal();
+}
+
+function setRankingFilter(filter) {
+    SFX.click();
+    rankingModalFilter = filter;
+    renderClientModal();
+}
+
+function scrollToMyRank() {
+    SFX.click();
+    if (rankingModalFilter !== 'top20') {
+        rankingModalFilter = 'top20';
+        renderClientModal();
+    }
+    setTimeout(() => {
+        const el = document.getElementById('lb-row-me');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else showToast('현재 TOP 20 권외입니다. LP를 올려 TOP 20에 도전해보세요!');
+    }, 30);
+}
+
 function openClientModal(type) {
     SFX.modalOpen();
     currentModalType = type;
+    if (type === 'ranking') {
+        rankingModalTab = 'global';
+        rankingModalFilter = 'top20';
+    }
     renderClientModal();
     document.getElementById('client-modal-backdrop').classList.add('active');
 }
@@ -2644,52 +2803,133 @@ function renderClientModal() {
         const curIdx = getTierIndexByLp(clientState.rankedLp);
         const curTier = TIERS[curIdx];
         const nextTier = TIERS[curIdx + 1];
-        const nextInfo = nextTier ? `다음 승급(${nextTier.name})까지 ${(nextTier.minLp - clientState.rankedLp).toLocaleString()} LP` : '최고 티어 달성!';
+        const nextInfo = nextTier ? `다음 승급(${nextTier.name})까지 ${(nextTier.minLp - clientState.rankedLp).toLocaleString()} LP` : '최고 티어(챌린저) 달성!';
         const rw = clientState.rankedWins || 0, rl = clientState.rankedLosses || 0;
         const wr = (rw + rl) > 0 ? Math.round((rw / (rw + rl)) * 100) : 0;
         const acc = clientState.quizTotal > 0 ? Math.round((clientState.quizCorrect / clientState.quizTotal) * 100) : 0;
 
-        titleEl.innerText = '♔ 15단계 랭크 티어 & 전적';
-        bodyEl.innerHTML = `
-            <div class="c-row">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    ${createTierWingSvg(curTier, 40)}
-                    <div class="c-row-info">
-                        <b>${clientState.nickname || '플레이어'} · ${curTier.name}${curTier.apex ? '<span class="apex-tag">APEX</span>' : ''}</b>
-                        <span>현재 ${clientState.rankedLp.toLocaleString()} LP (${nextInfo})</span>
-                        <span>랭크 ${rw}승 ${rl}패 (승률 ${wr}%) · 친선 PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 ${acc}%</span>
-                    </div>
-                </div>
-            </div>
-            <label class="setting-label" style="margin-top:10px;">🏆 최근 시즌 3 랭크 1:1 전적 (최근 5경기)</label>
-            ${clientState.rankedHistory.length === 0
-                ? '<div class="c-row"><div class="c-row-info"><span>아직 시즌 3 랭크 대전 기록이 없습니다.</span></div></div>'
-                : clientState.rankedHistory.map(h => `
-                    <div class="c-row">
-                        <div class="c-row-info">
-                            <b style="color:${h.win ? '#4dff88' : '#fb7185'};">${h.win ? '🏆 승리' : (h.demoted ? '⬇️ 패배 (강등)' : '💀 패배')} vs ${h.oppName} (${h.oppTier})</b>
-                            <span>내 점수 ${h.score.toLocaleString()}점 (${h.lines}줄) · ${h.date}</span>
-                        </div>
-                        <span style="font-size:12px; font-weight:900; color:${h.lpDelta >= 0 ? '#4dff88' : '#fb7185'}; flex-shrink:0;">
-                            ${h.lpDelta >= 0 ? '+' : ''}${h.lpDelta} LP
-                        </span>
-                    </div>`).join('')
-            }
-            <label class="setting-label" style="margin-top:12px;">15단계 경쟁 티어표 (티어당 100 LP)</label>
-            <div class="tier-ladder">
-                ${TIERS.map((t, i) => `
-                    <div class="tier-ladder-item ${t.apex ? 'apex' : ''} ${i === curIdx ? 'current' : ''}">
-                        ${createTierWingSvg(t, 24)}
-                        <div>
-                            <b>${t.name}${t.apex ? '<span class="apex-tag">상위</span>' : ''}</b>
-                            <div style="font-size:10px;color:#94a3b8;">${t.minLp.toLocaleString()} LP+</div>
-                        </div>
-                    </div>`).join('')}
-            </div>
-            <div style="margin-top:14px; text-align:right;">
-                <button class="big-btn secondary" id="manual-tier-reset-btn" style="padding:7px 14px; font-size:11px;" onclick="handleManualTierReset()">🔄 내 티어 · 기록 초기화 (아이언 0 LP)</button>
+        titleEl.innerText = '♔ 전체 랭킹 (TOP 20) & 티어';
+        const tabsHtml = `
+            <div class="pvp-tab-bar" style="margin-bottom:12px;">
+                <button class="pvp-tab-btn ${rankingModalTab === 'global' ? 'active' : ''}" onclick="switchRankingTab('global')">🏆 전체 랭킹 (TOP 20)</button>
+                <button class="pvp-tab-btn ${rankingModalTab === 'tier' ? 'active' : ''}" onclick="switchRankingTab('tier')">🏅 내 티어 · 전적</button>
             </div>
         `;
+
+        if (rankingModalTab === 'global') {
+            const { all: fullList, top20 } = getCombinedLeaderboard();
+            const myRow = fullList.find(x => x.isMe) || { rank: fullList.length, lp: clientState.rankedLp };
+            const inTop20 = myRow.rank <= 20;
+
+            const shownList = rankingModalFilter === 'top10' ? top20.slice(0, 10) : top20;
+
+            const rowsHtml = shownList.length === 0
+                ? '<div class="c-row"><div class="c-row-info"><span>표시할 실제 유저 랭킹 데이터가 없습니다.</span></div></div>'
+                : shownList.map(p => {
+                    const pTier = TIERS[getTierIndexByLp(p.lp)];
+                    const totalGames = (p.wins || 0) + (p.losses || 0);
+                    const pWr = totalGames > 0 ? Math.round(((p.wins || 0) / totalGames) * 100) : 0;
+                    const rankClass = p.rank === 1 ? 'rank-1' : (p.rank === 2 ? 'rank-2' : (p.rank === 3 ? 'rank-3' : ''));
+                    const rankLabel = p.rank === 1 ? '🥇' : (p.rank === 2 ? '🥈' : (p.rank === 3 ? '🥉' : `${p.rank}`));
+                    const badge = p.isMe
+                        ? '<span class="lb-me-badge">나</span>'
+                        : '<span class="lb-user-badge">유저</span>';
+                    return `
+                        <div class="lb-row ${rankClass} ${p.isMe ? 'is-me' : ''}" ${p.isMe ? 'id="lb-row-me"' : ''}>
+                            <div class="lb-rank-num">${rankLabel}</div>
+                            <div class="lb-avatar">${escapeHtml(p.avatar)}</div>
+                            <div class="lb-info">
+                                <div class="lb-name-line">
+                                    <span class="lb-name-text">${escapeHtml(p.nickname)}</span>
+                                    ${badge}
+                                </div>
+                                <div class="lb-sub-line">
+                                    ${createTierWingSvg(pTier, 16)}
+                                    <span>${pTier.name} · ${p.wins || 0}승 ${p.losses || 0}패</span>
+                                </div>
+                            </div>
+                            <div class="lb-lp-col">
+                                <div class="lb-lp-val">${(p.lp || 0).toLocaleString()} LP</div>
+                                <div class="lb-wr-val">승률 ${pWr}%</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            const realNoticeHtml = fullList.length <= 1
+                ? `<div class="c-row" style="margin-top:8px;">
+                       <div class="c-row-info">
+                           <b>👤 실제 유저 전용 순위표 (AI 제외 · TOP 20)</b>
+                           <span>AI는 순위표에 포함되지 않습니다. 실시간 랭크·PvP 대전에서 만난 실제 유저들이 LP 순으로 TOP 20까지 자동 등록됩니다.</span>
+                       </div>
+                   </div>`
+                : '';
+
+            bodyEl.innerHTML = `
+                ${tabsHtml}
+                <div class="lb-summary-card">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${createTierWingSvg(curTier, 34)}
+                        <div class="c-row-info">
+                            <b>내 순위: <span style="color:#7efeff;">${myRow.rank}위</span> <span style="font-size:11px;color:#94a3b8;">/ 실제 유저 ${fullList.length}명 ${inTop20 ? '(TOP 20)' : '(TOP 20 권외)'}</span></b>
+                            <span>${escapeHtml(clientState.nickname || '플레이어')} · ${curTier.name} · ${clientState.rankedLp.toLocaleString()} LP</span>
+                        </div>
+                    </div>
+                    <button class="lb-pill-btn active" onclick="scrollToMyRank()">📍 내 순위</button>
+                </div>
+                <div class="lb-filter-bar">
+                    <div class="lb-filter-pills">
+                        <button class="lb-pill-btn ${rankingModalFilter === 'top20' ? 'active' : ''}" onclick="setRankingFilter('top20')">TOP 20</button>
+                        <button class="lb-pill-btn ${rankingModalFilter === 'top10' ? 'active' : ''}" onclick="setRankingFilter('top10')">TOP 10</button>
+                    </div>
+                    <span style="font-size:10px; color:#94a3b8;">실제 유저만 · AI 제외</span>
+                </div>
+                <div class="lb-list">${rowsHtml}</div>
+                ${realNoticeHtml}
+            `;
+        } else {
+            bodyEl.innerHTML = `
+                ${tabsHtml}
+                <div class="c-row">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        ${createTierWingSvg(curTier, 40)}
+                        <div class="c-row-info">
+                            <b>${escapeHtml(clientState.nickname || '플레이어')} · ${curTier.name}</b>
+                            <span>현재 ${clientState.rankedLp.toLocaleString()} LP (${nextInfo})</span>
+                            <span>랭크 ${rw}승 ${rl}패 (승률 ${wr}%) · 친선 PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 ${acc}%</span>
+                        </div>
+                    </div>
+                </div>
+                <label class="setting-label" style="margin-top:10px;">🏆 최근 시즌 3 랭크 1:1 전적 (최근 5경기)</label>
+                ${clientState.rankedHistory.length === 0
+                    ? '<div class="c-row"><div class="c-row-info"><span>아직 시즌 3 랭크 대전 기록이 없습니다.</span></div></div>'
+                    : clientState.rankedHistory.map(h => `
+                        <div class="c-row">
+                            <div class="c-row-info">
+                                <b style="color:${h.win ? '#4dff88' : '#fb7185'};">${h.win ? '🏆 승리' : (h.demoted ? '⬇️ 패배 (강등)' : '💀 패배')} vs ${escapeHtml(h.oppName)} (${escapeHtml(h.oppTier)})</b>
+                                <span>내 점수 ${h.score.toLocaleString()}점 (${h.lines}줄) · ${h.date}</span>
+                            </div>
+                            <span style="font-size:12px; font-weight:900; color:${h.lpDelta >= 0 ? '#4dff88' : '#fb7185'}; flex-shrink:0;">
+                                ${h.lpDelta >= 0 ? '+' : ''}${h.lpDelta} LP
+                            </span>
+                        </div>`).join('')
+                }
+                <label class="setting-label" style="margin-top:12px;">10단계 경쟁 티어표 (아이언 0 LP ~ 챌린저 1,500 LP+)</label>
+                <div class="tier-ladder">
+                    ${TIERS.map((t, i) => `
+                        <div class="tier-ladder-item ${t.apex ? 'apex' : ''} ${i === curIdx ? 'current' : ''}">
+                            ${createTierWingSvg(t, 24)}
+                            <div>
+                                <b>${t.name}${t.apex ? '<span class="apex-tag">최고</span>' : ''}</b>
+                                <div style="font-size:10px;color:#94a3b8;">${t.minLp.toLocaleString()} LP+</div>
+                            </div>
+                        </div>`).join('')}
+                </div>
+                <div style="margin-top:14px; text-align:right;">
+                    <button class="big-btn secondary" id="manual-tier-reset-btn" style="padding:7px 14px; font-size:11px;" onclick="handleManualTierReset()">🔄 내 티어 · 기록 초기화 (아이언 0 LP)</button>
+                </div>
+            `;
+        }
     } else if (currentModalType === 'mission') {
         const m = clientState.dailyMission;
         titleEl.innerText = '🎯 일일 퀴즈 미션';
@@ -2707,8 +2947,8 @@ function renderClientModal() {
         titleEl.innerText = '📜 패치 노트 3.1 · 시즌 3';
         bodyEl.innerHTML = `
             <div class="c-row"><div class="c-row-info">
-                <b>🏆 v3.1 · 랭크 패배 LP 하락 강화 &amp; 기록 전체 초기화</b>
-                <span>• <b>기존 티어 및 기록 초기화</b>: 모든 티어(아이언 0 LP)와 기존 전적/점수 기록이 리셋되었습니다.<br>• <b>일반 패배 시 LP 하락</b>: 동일 티어(-25 LP) 및 상위 티어(-15 ~ -20 LP) 상대 패배 시에도 LP가 하락하며, 티어 기준 미만 시 강등됩니다.<br>• <b>상위 티어 패배 패널티</b>: 내가 더 높은 티어였다가 패배하면 <b>대폭 LP 하락(-60 LP 이상)과 함께 즉시 강등</b>됩니다.<br>• <b>상위 티어 격파 보상</b>: 나보다 높은 티어 격파 시 티어당 <b>+25 LP</b> 추가 보너스!</span>
+                <b>🏆 v3.1 · 티어 컷 상향 (챌린저 1,500 LP+) &amp; 실제 유저 TOP 20 랭킹</b>
+                <span>• <b>티어 컷 상향</b>: 상위 5개 티어를 제거한 대신 10단계 티어 컷을 <b>아이언(0) ~ 다이아(900) 150 LP 간격, 마스터(1,100) ~ 챌린저(1,500 LP+) 200 LP 간격</b>으로 상향했습니다.<br>• <b>실제 유저 TOP 20 랭킹</b>: 순위표에서 AI를 완전히 제외하고 실제 유저만 LP 순으로 <b>TOP 20</b>까지 집계합니다.<br>• <b>패배 LP 하락 &amp; 강등</b>: 동일/상위 티어 상대 패배 시 -15 ~ -25 LP, 하위 티어 상대 패배 시 대폭 LP 하락(-60 LP 이상) 및 즉시 강등!<br>• <b>상위 티어 격파 보상</b>: 나보다 높은 티어 격파 시 티어당 <b>+25 LP</b> 추가 보너스!</span>
             </div></div>
         `;
     }
@@ -2781,6 +3021,26 @@ function handleManualTierReset() {
 const COLS = 10, ROWS = 20;
 function isDuelMode() { return activeMatchMode === 'pvp' || activeMatchMode === 'ranked'; }
 
+function recordSeenRealPlayer(profile) {
+    if (!profile || profile.isAi || !profile.nickname) return;
+    const name = String(profile.nickname).trim();
+    // AI 닉네임이나 본인은 순위표 상대 기록에서 제외
+    if (!name || name.includes('[AI]') || name === (clientState.nickname || '플레이어').trim()) return;
+    if (!Array.isArray(clientState.seenPlayers)) clientState.seenPlayers = [];
+    const idx = clientState.seenPlayers.findIndex(p => p.nickname === name);
+    const entry = {
+        nickname: name,
+        avatar: profile.avatar || '🧩',
+        lp: Math.max(0, Number(profile.lp) || 0),
+        wins: Number(profile.wins) || 0,
+        losses: Number(profile.losses) || 0
+    };
+    if (idx >= 0) clientState.seenPlayers[idx] = entry;
+    else clientState.seenPlayers.push(entry);
+    if (clientState.seenPlayers.length > 60) clientState.seenPlayers = clientState.seenPlayers.slice(-60);
+    saveClientState();
+}
+
 const PvP = (() => {
     const PEER_PREFIX = 'tetris-kor-pvp-v3-';
     const RANKED_CODE_PREFIX = 'tetris-kor-rkcode-v3-';
@@ -2802,7 +3062,7 @@ const PvP = (() => {
     let queueCountdownInterval = null;
 
     // 상대방 상태 (티어 인덱스 포함)
-    let oppProfile = { nickname: '상대방', avatar: '🥊', tierIdx: 0, tierName: '아이언', lp: 0, isAi: false };
+    let oppProfile = { nickname: '상대방', avatar: '🥊', tierIdx: 0, tierName: '아이언', lp: 0, wins: 0, losses: 0, isAi: false };
     let oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     let oppCurrent = null;
     let oppScore = 0;
@@ -2827,6 +3087,8 @@ const PvP = (() => {
             tierIdx,
             tierName: TIERS[tierIdx].name,
             lp: clientState.rankedLp,
+            wins: clientState.rankedWins || 0,
+            losses: clientState.rankedLosses || 0,
             isAi: false
         };
     }
@@ -2869,7 +3131,7 @@ const PvP = (() => {
         document.getElementById('ranked-my-info').innerText = `${clientState.nickname || '플레이어'} · ${tier.name}`;
         document.getElementById('ranked-my-lp-info').innerText = nextTier
             ? `${clientState.rankedLp} LP · ${nextTier.name} 승급까지 ${nextTier.minLp - clientState.rankedLp} LP`
-            : `${clientState.rankedLp} LP · 최고 티어(이터널)`;
+            : `${clientState.rankedLp} LP · 최고 티어(챌린저)`;
     }
 
     function switchRankedTab(tab) {
@@ -2896,7 +3158,6 @@ const PvP = (() => {
         }
     }
 
-    // 실제 유저 자동 큐 탐색 (공용 슬롯 0에 대기 호스트가 있으면 접속, 없으면 내가 호스트로 5초 대기 -> 이후 티어 맞춤 AI 매칭)
     function startRankedAutoQueue() {
         SFX.click();
         clearQueueTimers();
@@ -2928,7 +3189,6 @@ const PvP = (() => {
 
         const slotId = RANKED_QUEUE_PREFIX + '0';
         try {
-            // 1) 슬롯 0 선점 시도 -> 성공하면 내가 대기 호스트, 실패(unavailable-id)하면 이미 대기 중인 실제 유저에게 접속!
             isHost = true;
             peer = new Peer(slotId, { debug: 0 });
             peer.on('connection', incoming => {
@@ -2940,7 +3200,6 @@ const PvP = (() => {
             peer.on('error', err => {
                 if (connected || isBot) return;
                 if (err.type === 'unavailable-id') {
-                    // 이미 다른 실제 유저가 대기 중 -> 게스트로 즉시 연결!
                     isHost = false;
                     try { peer.destroy(); } catch {}
                     peer = new Peer({ debug: 0 });
@@ -2953,7 +3212,6 @@ const PvP = (() => {
             });
         } catch {}
 
-        // 5초 내 실제 유저 매칭 안 되면 내 티어 맞춤 AI 라이벌과 매칭
         queueTimeout = setTimeout(() => {
             if (!connected) {
                 if (peer) { try { peer.destroy(); } catch {} peer = null; }
@@ -2962,15 +3220,15 @@ const PvP = (() => {
         }, 5000);
     }
 
-    // 내 티어에 맞는 AI 라이벌 생성 (동일 티어, 상위 티어, 하위 티어가 고르게 등장해 승급/보너스/강등 긴장감 제공)
     function createTierMatchedAiProfile() {
         const myIdx = getTierIndexByLp(clientState.rankedLp);
-        // 가중치: 동일 티어(40%), +1 상위(30%), +2 상위(10%), -1 하위(20%, 아이언일 땐 0/+1로 보정)
         let offsets = [0, 0, 1, 1, 2];
         if (myIdx > 0) offsets.push(-1, -1);
         const delta = offsets[Math.floor(Math.random() * offsets.length)];
         const aiTierIdx = Math.max(0, Math.min(TIERS.length - 1, myIdx + delta));
         const aiTier = TIERS[aiTierIdx];
+        const nextMin = TIERS[aiTierIdx + 1] ? TIERS[aiTierIdx + 1].minLp : aiTier.minLp + 200;
+        const span = Math.max(50, nextMin - aiTier.minLp - 15);
         const aiName = AI_RIVAL_NAMES[Math.floor(Math.random() * AI_RIVAL_NAMES.length)];
         const aiAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
         return {
@@ -2978,7 +3236,7 @@ const PvP = (() => {
             avatar: aiAvatar,
             tierIdx: aiTierIdx,
             tierName: aiTier.name,
-            lp: aiTier.minLp + Math.floor(Math.random() * 85),
+            lp: aiTier.minLp + Math.floor(Math.random() * span),
             isAi: true
         };
     }
@@ -2999,7 +3257,7 @@ const PvP = (() => {
     function showRankedConnectedView() {
         const me = myProfile();
         const myTier = TIERS[me.tierIdx];
-        const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+        const oppTierIdx = Math.max(0, Math.min(TIERS.length - 1, typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0));
         const oppTier = TIERS[oppTierIdx] || TIERS[0];
         const stakes = calculateRankedStakes(clientState.rankedLp, oppTierIdx);
 
@@ -3261,7 +3519,7 @@ const PvP = (() => {
         oppPanel.classList.toggle('ranked-theme', isRankedSession);
         document.getElementById('pvp-garbage-gauge').classList.add('active');
 
-        const oppTier = TIERS[oppProfile.tierIdx] || TIERS[0];
+        const oppTier = TIERS[Math.max(0, Math.min(TIERS.length - 1, oppProfile.tierIdx || 0))] || TIERS[0];
         document.getElementById('opp-avatar').innerText = oppProfile.avatar;
         document.getElementById('opp-name').innerText = oppProfile.nickname;
         document.getElementById('opp-score-txt').innerText = isRankedSession
@@ -3313,11 +3571,18 @@ const PvP = (() => {
     function handleMessage(msg) {
         if (!msg || !msg.type) return;
         if (msg.type === 'hello' && msg.profile) {
-            oppProfile = { ...oppProfile, ...msg.profile, isAi: false };
+            const safeTierIdx = getTierIndexByLp(Number(msg.profile.lp) || 0);
+            oppProfile = { ...oppProfile, ...msg.profile, tierIdx: safeTierIdx, tierName: TIERS[safeTierIdx].name, isAi: false };
+            recordSeenRealPlayer(oppProfile);
             if (isRankedSession) showRankedConnectedView();
             else showFriendlyConnectedView();
             document.getElementById('opp-avatar').innerText = oppProfile.avatar;
             document.getElementById('opp-name').innerText = oppProfile.nickname;
+        } else if (msg.type === 'profile_sync' && msg.profile) {
+            // 경기 종료 후 실제 상대방의 최신 LP/전적을 순위표에 동기화
+            const safeTierIdx = getTierIndexByLp(Number(msg.profile.lp) || 0);
+            oppProfile = { ...oppProfile, ...msg.profile, tierIdx: safeTierIdx, tierName: TIERS[safeTierIdx].name, isAi: false };
+            recordSeenRealPlayer(oppProfile);
         } else if (msg.type === 'start' || msg.type === 'rematch_start') {
             beginCountdownAndPlay();
         } else if (msg.type === 'state') {
@@ -3325,7 +3590,7 @@ const PvP = (() => {
             oppCurrent = msg.current || null;
             oppScore = msg.score || 0;
             oppLines = msg.lines || 0;
-            const oppTier = TIERS[oppProfile.tierIdx] || TIERS[0];
+            const oppTier = TIERS[Math.max(0, Math.min(TIERS.length - 1, oppProfile.tierIdx || 0))] || TIERS[0];
             document.getElementById('opp-score-txt').innerText = isRankedSession
                 ? `${oppTier.name} · ${oppScore.toLocaleString()}점`
                 : `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
@@ -3363,7 +3628,6 @@ const PvP = (() => {
     function sendAttack(amount, reason = '') {
         if (!isDuelMode() || !matchActive || amount <= 0) return;
 
-        // 1. 수신 대기 중인 방해 줄 우선 상쇄(카운터)
         let remaining = amount;
         if (incomingGarbage > 0) {
             const canceled = Math.min(incomingGarbage, remaining);
@@ -3454,11 +3718,10 @@ const PvP = (() => {
         document.getElementById('pause-overlay').classList.remove('active');
         document.getElementById('pvp-countdown-overlay').classList.remove('active');
 
-        const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+        const oppTierIdx = Math.max(0, Math.min(TIERS.length - 1, typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0));
         const oppTier = TIERS[oppTierIdx] || TIERS[0];
 
         if (isRankedSession) {
-            // === 랭크 1:1 대전 결과: 티어 격차 LP 보상 & 상위 티어 패배 시 즉시 강등 ===
             const prevLp = clientState.rankedLp;
             const prevTierIdx = getTierIndexByLp(prevLp);
             const stakes = calculateRankedStakes(prevLp, oppTierIdx);
@@ -3468,8 +3731,6 @@ const PvP = (() => {
             let newLp = prevLp;
             let lpDelta = 0;
             let lpDisplayText = '';
-            let promoted = false;
-            let demoted = false;
 
             if (didWin) {
                 clientState.rankedWins = (clientState.rankedWins || 0) + 1;
@@ -3489,8 +3750,8 @@ const PvP = (() => {
             const newTierIdx = getTierIndexByLp(newLp);
             const prevTier = TIERS[prevTierIdx];
             const newTier = TIERS[newTierIdx];
-            promoted = newTierIdx > prevTierIdx;
-            demoted = newTierIdx < prevTierIdx;
+            const promoted = newTierIdx > prevTierIdx;
+            const demoted = newTierIdx < prevTierIdx;
 
             const today = new Date().toLocaleDateString('ko-KR');
             clientState.rankedHistory.unshift({
@@ -3506,6 +3767,10 @@ const PvP = (() => {
             clientState.rankedHistory = clientState.rankedHistory.slice(0, 5);
             saveClientState();
             updateLobbyUI();
+            // 실제 유저 대전 시 경기 후 변동된 내 최신 LP/전적을 상대에게도 전달
+            if (!isBot && conn && connected) {
+                try { conn.send({ type: 'profile_sync', profile: myProfile() }); } catch {}
+            }
 
             if (promoted) SFX.rankUp();
             else if (demoted) SFX.demote();
@@ -3541,7 +3806,7 @@ const PvP = (() => {
                     <span>${createTierWingSvg(oppTier, 22)} <b>${oppTier.name}</b></span>
                 </div>
                 LP 변동: <b style="font-size:16px; color:${didWin ? '#4dff88' : '#fb7185'};">${lpDisplayText}</b>${bonusNote}<br>
-                나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b><br>
+                나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${escapeHtml(oppProfile.nickname)}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b><br>
                 ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b> · 시즌 3 전적: <b>${clientState.rankedWins}승 ${clientState.rankedLosses}패</b>
                 ${tierBannerHtml}
             `;
@@ -3551,7 +3816,6 @@ const PvP = (() => {
             return;
         }
 
-        // === 친선 PvP 대전 결과 (티어 LP 미반영) ===
         const bonusXp = didWin ? 100 : 35;
         clientState.passXp += bonusXp;
         if (didWin) {
@@ -3569,7 +3833,7 @@ const PvP = (() => {
             <div style="font-size:15px; font-weight:900; color:${didWin ? '#4dff88' : '#fb7185'}; margin-bottom:8px;">
                 ${didWin ? '상대방을 제압하고 승리했습니다!' : '아쉽게 패배했습니다!'} (${reasonText})
             </div>
-            나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b> (${oppLines}줄)<br>
+            나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${escapeHtml(oppProfile.nickname)}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b> (${oppLines}줄)<br>
             ⚡ 배틀패스 XP: <b style="color:#4dff88;">+${bonusXp} XP</b> · 친선 PvP 전적: <b>${clientState.pvpWins}승 ${clientState.pvpLosses}패</b>
         `;
         const retryBtn = document.getElementById('gameover-retry-btn');
@@ -3580,7 +3844,6 @@ const PvP = (() => {
     function requestRematch() {
         if (isBot) {
             if (isRankedSession) {
-                // 랭크 AI 재도전 시 내 최신 티어에 맞는 새로운 라이벌 매칭
                 document.getElementById('gameover-overlay').classList.remove('active');
                 openRankedLobby();
                 matchTierAiNow();
@@ -3640,7 +3903,6 @@ const PvP = (() => {
         }
     }
 
-    // 티어별 AI 휴리스틱 평가 (노이즈가 낮을수록 정교하고 빈틈없이 쌓음)
     function evaluateBotPlacement(cells, px, py, noise) {
         let holes = 0, aggHeight = 0, bumpiness = 0, completeLines = 0;
         const temp = oppGrid.map(r => [...r]);
@@ -3696,7 +3958,6 @@ const PvP = (() => {
         botTimer = setInterval(() => {
             if (!matchActive || !isBot) { stopBot(); return; }
 
-            // 1. 플레이어로부터 받은 방해 줄 적용
             if (botGarbageQueue > 0) {
                 const gap = Math.floor(Math.random() * COLS);
                 for (let g = 0; g < botGarbageQueue; g++) {
@@ -3713,7 +3974,6 @@ const PvP = (() => {
                 drawOpponentBoard();
             }
 
-            // 2. 7-bag에서 블록 선택 후 티어 난이도에 맞춰 최적 위치 탐색
             if (botBag.length === 0) botBag = [...SHAPE_KEYS].sort(() => Math.random() - 0.5);
             const key = botBag.shift();
             const shape = SHAPES[key];
@@ -3745,7 +4005,6 @@ const PvP = (() => {
                 return;
             }
 
-            // 낙하 프리뷰 표시 후 착지
             oppCurrent = { x: best.px, y: Math.max(0, best.py - 3), cells: best.cells, color: shape.color };
             drawOpponentBoard();
 
@@ -3800,12 +4059,11 @@ const PvP = (() => {
 
     function leavePvP(forfeitIfActive = false) {
         if (forfeitIfActive && matchActive && !gameOver) {
-            // 대전 중 중도 포기 시 패배(랭크면 LP 차감 및 강등 규칙 적용) 처리
             if (!isBot && conn && connected) {
                 try { conn.send({ type: 'gameover', score, lines }); } catch {}
             }
             if (isRankedSession) {
-                const oppTierIdx = typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0;
+                const oppTierIdx = Math.max(0, Math.min(TIERS.length - 1, typeof oppProfile.tierIdx === 'number' ? oppProfile.tierIdx : 0));
                 const stakes = calculateRankedStakes(clientState.rankedLp, oppTierIdx);
                 const prevTier = TIERS[stakes.myTierIdx];
                 clientState.rankedLp = stakes.loseTargetLp;
@@ -4522,7 +4780,6 @@ function loop(t) {
     dropTimer += dt;
     elapsedPlayMs += dt;
 
-    // 1:1 대전(랭크/PvP)에서는 랜덤 타이머 퀴즈 비활성화 (4줄 누적 시에만 출제)
     if (!isDuelMode()) {
         quizTimerMs += dt;
         if (quizTimerMs >= nextQuizTimeMs) { draw(); triggerQuiz(); return; }
