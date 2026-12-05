@@ -2486,6 +2486,7 @@ function initLobbyBg() {
 
 function drawLobbyBg() {
     if (!lobbyAnimActive) return;
+    if (window.Leaderboard && window.Leaderboard.isOpen()) { requestAnimationFrame(drawLobbyBg); return; }
     const c = document.getElementById('lobby-bg-canvas');
     const ctx = c.getContext('2d');
     if (c.width !== window.innerWidth || c.height !== window.innerHeight) {
@@ -4147,15 +4148,16 @@ const PvP = (() => {
         const now = performance.now();
         if (!force && now - lastSyncTime < 120) return;
         lastSyncTime = now;
-        try {
-            conn.send({
-                type: 'state',
-                grid,
-                current: current ? { x: current.x, y: current.y, cells: current.cells, color: current.color } : null,
-                score,
-                lines
-            });
-        } catch {}
+        const payload = {
+            type: 'state',
+            grid,
+            current: current ? { x: current.x, y: current.y, cells: current.cells, color: current.color } : null,
+            score,
+            lines
+        };
+        const sig = JSON.stringify(payload);
+        if (!force && sig === syncState.lastSig) return; // 화면이 그대로면 보내지 않음
+        try { conn.send(payload); syncState.lastSig = sig; } catch {}
     }
 
     function sendAttack(amount, reason = '') {
@@ -5250,8 +5252,10 @@ function draw() {
 
     bctx.strokeStyle = boardTheme.gridLine;
     bctx.lineWidth = 1;
-    for (let x = 0; x <= COLS; x++) { bctx.beginPath(); bctx.moveTo(x * cellSize, 0); bctx.lineTo(x * cellSize, boardCanvas.height); bctx.stroke(); }
-    for (let y = 0; y <= ROWS; y++) { bctx.beginPath(); bctx.moveTo(0, y * cellSize); bctx.lineTo(boardCanvas.width, y * cellSize); bctx.stroke(); }
+    bctx.beginPath();
+    for (let x = 0; x <= COLS; x++) { bctx.moveTo(x * cellSize, 0); bctx.lineTo(x * cellSize, boardCanvas.height); }
+    for (let y = 0; y <= ROWS; y++) { bctx.moveTo(0, y * cellSize); bctx.lineTo(boardCanvas.width, y * cellSize); }
+    bctx.stroke();
 
     for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
