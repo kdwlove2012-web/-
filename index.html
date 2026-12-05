@@ -3190,6 +3190,191 @@ window.MatchResult = (() => {
 })();
 
 /* =========================================================
+   [SECTION 7-4] Firebase 대전 통신 (PeerJS 대체, 같은 사용법)
+========================================================= */
+if (LEADERBOARD_DB_URL) {
+    const root = LEADERBOARD_DB_URL.replace(/\/+$/, '') + '/net';
+    const url = path => `${root}/${path}.json`;
+    const rand = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const SERVER_TIME = { '.sv': 'timestamp' };
+    const live = new Set();
+
+    async function call(method, path, body, extra = {}) {
+        const res = await fetch(url(path), { method, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store', ...extra });
+        if (!res.ok) throw Object.assign(new Error('Firebase ' + res.status), { status: res.status });
+        return res.json();
+    }
+
+    // path 아래의 항목이 생기거나 바뀔 때마다 (key, value) 전달
+    function watch(path, onChild, onFail) {
+        const es = new EventSource(url(path));
+        const handle = e => {
+            const msg = JSON.parse(e.data);
+            const keys = msg.path.split('/').filter(Boolean);
+            if (keys.length === 0) Object.keys(msg.data || {}).sort().forEach(k => onChild(k, msg.data[k]));
+            else if (keys.length === 1 && msg.data !== null) onChild(keys[0], msg.data);
+        };
+        es.addEventListener('put', handle);
+        es.addEventListener('patch', handle);
+        es.onerror = () => { if (es.readyState === EventSource.CLOSED) onFail(); };
+        es.addEventListener('cancel', onFail);
+        return es;
+    }
+
+    class Emitter {
+        constructor() { this.handlers = {}; }
+        on(name, fn) { this.handlers[name] = fn; }
+        emit(name, value) { if (this.handlers[name]) this.handlers[name](value); }
+    }
+
+    class FireConnection extends Emitter {
+        constructor(key, side) {
+            super();
+            this.key = key; this.side = side; this.other = side === 'a' ? 'b' : 'a';
+            this.open = false; this.done = false; this.queue = []; this.sending = false;
+            this.seen = new Set(); this.lastSeen = Date.now(); this.beat = 0;
+            live.add(this);
+            this.stream = watch(`box/${key}/${this.other}`, (k, v) => this.receive(k, v), () => this.lost());
+            this.timer = setInterval(() => this.heartbeat(), 3000);
+            this.heartbeat();
+        }
+        heartbeat() {
+            call('PUT', `box/${this.key}/${this.side}/alive`, ++this.beat).catch(() => {});
+            // 상대 신호가 20초 동안 없으면 끊긴 것으로 처리
+            if (Date.now() - this.lastSeen > 20000) this.lost();
+        }
+        receive(k, value) {
+            if (this.done) return;
+            this.lastSeen = Date.now();
+            if (k === 'alive' || this.seen.has(k)) return;
+            this.seen.add(k);
+            let msg;
+            try { msg = JSON.parse(value); } catch { return; }
+            call('DELETE', `box/${this.key}/${this.other}/${k}`).catch(() => {});
+            if (msg.sys === 'open') this.setOpen();
+            else if (msg.sys === 'close') this.lost();
+            else this.emit('data', msg.data);
+        }
+        setOpen() {
+            if (this.open || this.done) return;
+            this.open = true;
+            this.emit('open');
+        }
+        post(msg) {
+            // 아직 못 보낸 화면 상태는 최신 것으로 교체 (밀림 방지)
+            const last = this.queue[this.queue.length - 1];
+            if (msg.data && msg.data.type === 'state' && last && last.data && last.data.type === 'state') this.queue[this.queue.length - 1] = msg;
+            else this.queue.push(msg);
+            this.flush();
+        }
+        async flush() {
+            if (this.sending) return;
+            this.sending = true;
+            while (this.queue.length) {
+                try { await call('POST', `box/${this.key}/${this.side}`, JSON.stringify(this.queue[0])); }
+                catch { this.emit('error'); }
+                this.queue.shift();
+            }
+            this.sending = false;
+        }
+        send(data) { if (!this.done) this.post({ data: JSON.parse(JSON.stringify(data)) }); }
+        stop() {
+            this.done = true; this.open = false;
+            clearInterval(this.timer);
+            this.stream.close();
+            live.delete(this);
+        }
+        close() {
+            if (this.done) return;
+            this.post({ sys: 'close' });
+            this.stop();
+        }
+        lost() {
+            if (this.done) return;
+            this.stop();
+            this.emit('close');
+        }
+    }
+
+    class FirePeer extends Emitter {
+        constructor(id) {
+            super();
+            this.id = typeof id === 'string' ? id : null;
+            this.token = rand(); this.destroyed = false; this.conns = []; this.registered = false;
+            setTimeout(() => this.start(), 0);
+        }
+        fail(type, message) { if (!this.destroyed) this.emit('error', { type, message: message || type }); }
+        async start() {
+            try {
+                if (this.id) {
+                    if (!(await this.claim())) return this.fail('unavailable-id');
+                    if (this.destroyed) return this.release();
+                    this.inbox = watch(`inbox/${this.id}`, (k, v) => this.accept(k, v), () => this.fail('network'));
+                    this.timer = setInterval(() => call('PUT', `peers/${this.id}/t`, SERVER_TIME).catch(() => {}), 3000);
+                }
+                if (!this.destroyed) this.emit('open', this.id);
+            } catch (e) {
+                this.fail('network', e.status === 401 ? 'Firebase 규칙에 net 항목이 필요합니다' : e.message);
+            }
+        }
+        // 같은 방 이름을 두 명이 동시에 차지하지 못하도록 조건부 저장
+        async claim() {
+            const read = await fetch(url(`peers/${this.id}`), { headers: { 'X-Firebase-ETag': 'true' }, cache: 'no-store' });
+            if (!read.ok) throw Object.assign(new Error('Firebase ' + read.status), { status: read.status });
+            const etag = read.headers.get('ETag');
+            const current = await read.json();
+            if (current) {
+                const now = await call('PUT', `clock/${this.token}`, SERVER_TIME);
+                call('DELETE', `clock/${this.token}`).catch(() => {});
+                if (now - (current.t || 0) < 12000) return false;
+            }
+            const write = await fetch(url(`peers/${this.id}`), { method: 'PUT', headers: { 'if-match': etag }, body: JSON.stringify({ owner: this.token, t: SERVER_TIME }) });
+            if (write.status === 412) return false;
+            if (!write.ok) throw Object.assign(new Error('Firebase ' + write.status), { status: write.status });
+            await call('DELETE', `inbox/${this.id}`);
+            this.registered = true;
+            return true;
+        }
+        accept(key, value) {
+            if (this.destroyed || this.conns.some(c => c.key === key) || !value) return;
+            call('DELETE', `inbox/${this.id}/${key}`).catch(() => {});
+            const conn = new FireConnection(key, 'a');
+            this.conns.push(conn);
+            this.emit('connection', conn);
+            if (!conn.done) { conn.post({ sys: 'open' }); setTimeout(() => conn.setOpen(), 0); }
+        }
+        connect(target) {
+            const key = rand();
+            const conn = new FireConnection(key, 'b');
+            this.conns.push(conn);
+            call('GET', `peers/${target}`).then(host => {
+                if (conn.done) return;
+                if (!host) { conn.stop(); return this.fail('peer-unavailable'); }
+                return call('PUT', `inbox/${target}/${key}`, true);
+            }).catch(e => this.fail('network', e.message));
+            return conn;
+        }
+        release() {
+            if (!this.registered) return;
+            this.registered = false;
+            call('DELETE', `peers/${this.id}`, undefined, { keepalive: true }).catch(() => {});
+        }
+        destroy() {
+            this.destroyed = true;
+            clearInterval(this.timer);
+            if (this.inbox) this.inbox.close();
+            this.conns.forEach(c => c.close());
+            this.release();
+        }
+    }
+
+    window.addEventListener('pagehide', () => live.forEach(c => {
+        fetch(url(`box/${c.key}/${c.side}`), { method: 'POST', body: JSON.stringify(JSON.stringify({ sys: 'close' })), keepalive: true });
+    }));
+    window.Peer = FirePeer;
+}
+
+/* =========================================================
    [SECTION 7] 클라이언트 공용 모달 (배틀패스 / 순위표 / 미션 / 패치노트)
 ========================================================= */
 let currentModalType = null;
@@ -3519,7 +3704,7 @@ const PvP = (() => {
             return;
         }
 
-        let secLeft = 5;
+        let secLeft = 20;
         const statusEl = document.getElementById('ranked-queue-status');
         statusEl.innerHTML = `<span class="queue-spinner"></span>실제 랭크 유저 탐색 중... (<b>${secLeft}초</b> 후 티어 맞춤 AI 매칭)`;
         queueCountdownInterval = setInterval(() => {
@@ -3562,7 +3747,7 @@ const PvP = (() => {
                 if (peer) { try { peer.destroy(); } catch {} peer = null; }
                 matchTierAiNow();
             }
-        }, 5000);
+        }, 20000);
     }
 
     // 내 티어에 맞는 AI 라이벌 생성 (동일 티어, 상위 티어, 하위 티어가 고르게 등장해 승급/보너스/강등 긴장감 제공)
@@ -5017,7 +5202,7 @@ function triggerGameOver() {
     document.getElementById('gameover-title').innerText = '💥 게임 오버';
     document.getElementById('gameover-retry-btn').innerText = '🔄 다시 도전';
     document.getElementById('gameover-summary').innerHTML = summaryHtml;
-    MatchResult.show([MatchResult.mine()]);
+    document.getElementById('match-standings').innerHTML = '';
     document.getElementById('gameover-overlay').classList.add('active');
 }
 
