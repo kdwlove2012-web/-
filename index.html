@@ -757,6 +757,16 @@
         color: #f0e6ff; font-size: 13px; font-weight: bold; cursor: pointer;
     }
     .quiz-opt:hover:not(:disabled) { border-color: #60a5fa; background: #273257; }
+    #quiz-timer { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    #quiz-timer-fill { height: 100%; width: 100%; background: #38f2ff; }
+    #quiz-timer.urgent #quiz-timer-fill { background: #ef4444; }
+    #quiz-timer-txt { font-size: 12px; font-weight: 900; color: #cbd5e1; margin: 5px 0 10px; }
+    #afk-warning {
+        display: none; position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
+        z-index: 99999; pointer-events: none; white-space: nowrap; padding: 9px 16px; border-radius: 10px;
+        background: rgba(190, 18, 60, 0.95); border: 1.5px solid #fecdd3; color: #fff; font-size: 13px; font-weight: 900;
+    }
+    #afk-warning.show { display: block; }
     .quiz-opt.correct { background: #22c55e !important; color: #052e16; border-color: #86efac; }
     .quiz-opt.wrong { background: #ef4444 !important; color: #fff; border-color: #fca5a5; }
 
@@ -1587,11 +1597,16 @@
     </div>
 </div>
 
+<!-- 대전 중 무반응 경고 -->
+<div id="afk-warning"></div>
+
 <!-- 인게임 퀴즈 오버레이 -->
 <div id="quiz-overlay" class="overlay-layer">
     <div class="modal-card" style="max-width:420px;">
         <div class="modal-head"><h2>🔬 과학 보너스 퀴즈!</h2></div>
         <div class="modal-body" style="text-align:center;">
+            <div id="quiz-timer"><div id="quiz-timer-fill"></div></div>
+            <div id="quiz-timer-txt"></div>
             <div id="quiz-question" style="font-size:14px; line-height:1.6; color:#f0e6ff; margin-bottom:14px;"></div>
             <div id="quiz-options"></div>
             <div id="quiz-feedback" style="font-weight:bold; margin:10px 0; min-height:20px; font-size:13px;"></div>
@@ -3618,6 +3633,51 @@ const PvP = (() => {
     let botGarbageQueue = 0;
     let botBag = [];
 
+    /* ----- 무반응 자동 탈락 & 상대 응답 끊김 감시 ----- */
+    const AFK_LIMIT_MS = 30000;   // 이 시간 동안 아무 조작이 없으면 자동 탈락
+    const AFK_WARN_MS = 10000;    // 탈락 전 경고 표시 구간
+    const PEER_LIMIT_MS = 20000;  // 상대 신호가 이 시간 동안 없으면 상대 이탈 처리
+    let lastInputAt = Date.now(), lastPeerAt = Date.now(), lastTickAt = Date.now();
+    let peerSendsPing = false, tickCount = 0;
+
+    ['pointerdown', 'keydown', 'touchstart', 'touchmove'].forEach(type =>
+        window.addEventListener(type, () => {
+            // 이미 제한 시간을 넘긴 뒤의 조작은 인정하지 않음 (폰을 다시 켜자마자 부활 방지)
+            if (matchActive && isAfk()) return;
+            lastInputAt = Date.now();
+        }, { capture: true, passive: true }));
+
+    function isAfk() { return Date.now() - lastInputAt >= AFK_LIMIT_MS; }
+
+    setInterval(() => {
+        const now = Date.now();
+        const slept = now - lastTickAt > 5000; // 내 기기가 멈춰 있었던 경우
+        lastTickAt = now;
+        if (++tickCount % 4 === 0 && !isBot && conn && connected && conn.open) {
+            try { conn.send({ type: 'ping' }); } catch {}
+        }
+
+        const warning = document.getElementById('afk-warning');
+        if (!matchActive || gameOver) { warning.classList.remove('show'); return; }
+
+        const remain = AFK_LIMIT_MS - (now - lastInputAt);
+        if (remain <= 0) {
+            warning.classList.remove('show');
+            if (!isBot && conn && connected) {
+                try { conn.send({ type: 'gameover', score, lines }); } catch {}
+            }
+            finishDuelMatch(false, '오래 반응 없음 · 자동 탈락');
+            return;
+        }
+        warning.classList.toggle('show', remain <= AFK_WARN_MS);
+        warning.innerText = `⚠️ ${Math.ceil(remain / 1000)}초 안에 조작하지 않으면 자동 탈락!`;
+
+        if (slept) { lastPeerAt = now; return; }
+        if (!isBot && peerSendsPing && now - lastPeerAt >= PEER_LIMIT_MS) {
+            finishDuelMatch(true, '상대방 응답 없음');
+        }
+    }, 1000);
+
     function genCode() {
         let code = '';
         for (let i = 0; i < 6; i++) code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
@@ -3665,6 +3725,7 @@ const PvP = (() => {
         if (peer) { try { peer.destroy(); } catch {} peer = null; }
         connected = false;
         matchActive = false;
+        peerSendsPing = false;
         isBot = false;
         incomingGarbage = 0;
         updateGarbageGauge();
@@ -4072,6 +4133,7 @@ const PvP = (() => {
 
         activeMatchMode = isRankedSession ? 'ranked' : 'pvp';
         matchActive = true;
+        lastInputAt = lastPeerAt = Date.now();
         incomingGarbage = 0;
         oppScore = 0; oppLines = 0;
         oppGrid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -4136,6 +4198,8 @@ const PvP = (() => {
 
     function handleMessage(msg) {
         if (!msg || !msg.type) return;
+        lastPeerAt = Date.now();
+        if (msg.type === 'ping') { peerSendsPing = true; return; }
         if (msg.type === 'hello' && msg.profile) {
             const peerProfile = safePeerProfile(msg.profile);
             oppProfile = { ...oppProfile, ...peerProfile, isAi: false };
@@ -4278,6 +4342,10 @@ const PvP = (() => {
 
     function finishDuelMatch(didWin, reasonText) {
         if (!matchActive) return;
+        // 자리를 비운 사람은 상대가 죽거나 나가도 이길 수 없음
+        if (didWin && isAfk()) { didWin = false; reasonText = '오래 반응 없음 · 자동 탈락'; }
+        stopQuizTimer();
+        document.getElementById('afk-warning').classList.remove('show');
         matchActive = false;
         gameOver = true;
         running = false;
@@ -4858,6 +4926,7 @@ function restartCurrentMatch() {
 }
 
 function returnToLobby() {
+    stopQuizTimer();
     running = false;
     SFX.back();
     if (isDuelMode()) {
@@ -4898,6 +4967,7 @@ function resumeFromPause() {
 }
 
 function resetGame() {
+    stopQuizTimer();
     grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     bag = newBag();
     current = createPiece(bag.shift());
@@ -5078,6 +5148,28 @@ function clearLines() {
     return cleared;
 }
 
+// 퀴즈 제한 시간(초)과 결과 확인 후 자동으로 계속하기까지의 시간(초)
+const QUIZ_LIMIT_SEC = 15;
+const QUIZ_AUTO_CONTINUE_SEC = 3;
+let quizTick = null, quizAnswered = true;
+
+function stopQuizTimer() {
+    if (quizTick) { clearInterval(quizTick); quizTick = null; }
+}
+
+// rAF가 아닌 실제 시각 기준이라 화면을 끄거나 탭을 내려도 시간이 흘러감
+function startQuizCountdown(seconds, onTick, onEnd) {
+    stopQuizTimer();
+    const endAt = Date.now() + seconds * 1000;
+    const step = () => {
+        const left = Math.max(0, endAt - Date.now());
+        onTick(left);
+        if (left === 0) { stopQuizTimer(); onEnd(); }
+    };
+    quizTick = setInterval(step, 100);
+    step();
+}
+
 function triggerQuiz() {
     running = false;
     SFX.quizOpen();
@@ -5098,9 +5190,19 @@ function triggerQuiz() {
         optDiv.appendChild(b);
     });
     document.getElementById('quiz-overlay').classList.add('active');
+
+    quizAnswered = false;
+    startQuizCountdown(QUIZ_LIMIT_SEC, left => {
+        document.getElementById('quiz-timer-fill').style.width = (left / (QUIZ_LIMIT_SEC * 10)) + '%';
+        document.getElementById('quiz-timer').classList.toggle('urgent', left <= 5000);
+        document.getElementById('quiz-timer-txt').innerText = `⏱️ 남은 시간 ${Math.ceil(left / 1000)}초`;
+    }, () => answerQuiz(-1)); // -1: 시간 초과
 }
 
 function answerQuiz(i) {
+    if (quizAnswered || gameOver) return;
+    quizAnswered = true;
+    stopQuizTimer();
     const correct = i === currentQuiz.answer;
     clientState.quizTotal++;
     matchQuizTotal++;
@@ -5128,15 +5230,22 @@ function answerQuiz(i) {
     } else {
         addGarbageRow();
         SFX.wrong();
-        fb.innerHTML = `<span style="color:#ff4d4d;">❌ 오답! 방해 줄이 추가됩니다.</span>`;
+        fb.innerHTML = `<span style="color:#ff4d4d;">${i < 0 ? '⏰ 시간 초과!' : '❌ 오답!'} 방해 줄이 추가됩니다.</span>`;
     }
     saveClientState();
     updateHud();
-    document.getElementById('quiz-continue-btn').style.display = 'inline-block';
+    const continueBtn = document.getElementById('quiz-continue-btn');
+    continueBtn.style.display = 'inline-block';
+    if (gameOver) return;
+    startQuizCountdown(QUIZ_AUTO_CONTINUE_SEC, left => {
+        continueBtn.innerText = `계속하기 (${Math.ceil(left / 1000)})`;
+    }, () => afterQuiz(true));
 }
 
-function afterQuiz() {
-    SFX.click();
+function afterQuiz(auto = false) {
+    stopQuizTimer();
+    if (!document.getElementById('quiz-overlay').classList.contains('active')) return;
+    if (!auto) SFX.click(); // 자동 진행은 클릭음 없음
     document.getElementById('quiz-overlay').classList.remove('active');
     linesSinceQuiz = 0;
     resetQuizTimer();
