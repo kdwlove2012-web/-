@@ -2230,16 +2230,16 @@ const TIERS = [
 // interval: 블록 1개를 놓는 시간(ms) · blunder: 아무 데나 놓을 확률 · noise: 판단 흔들림
 // look: 다음 블록까지 계산 · hold: 홀드 사용 · tetris: 한 줄을 비워 4줄 공격을 노릴 확률
 const TIER_AI_PROFILES = [
-    { interval: 1700, blunder: 0.30,  noise: 5.0,  look: false, hold: false, tetris: 0,    label: '아이언 AI' },
-    { interval: 1580, blunder: 0.20,  noise: 3.8,  look: false, hold: false, tetris: 0,    label: '브론즈 AI' },
-    { interval: 1460, blunder: 0.12,  noise: 2.8,  look: false, hold: false, tetris: 0,    label: '실버 AI' },
-    { interval: 1350, blunder: 0.07,  noise: 2.0,  look: false, hold: false, tetris: 0,    label: '골드 AI' },
-    { interval: 1250, blunder: 0.04,  noise: 1.3,  look: true,  hold: false, tetris: 0,    label: '플래티넘 AI' },
-    { interval: 1150, blunder: 0.025, noise: 0.9,  look: true,  hold: true,  tetris: 0.25, label: '에메랄드 AI' },
-    { interval: 1060, blunder: 0.012, noise: 0.6,  look: true,  hold: true,  tetris: 0.40, label: '다이아 AI' },
-    { interval: 980,  blunder: 0.006, noise: 0.35, look: true,  hold: true,  tetris: 0.65, label: '마스터 AI' },
-    { interval: 900,  blunder: 0.002, noise: 0.18, look: true,  hold: true,  tetris: 0.85, label: '그마 AI' },
-    { interval: 820,  blunder: 0,     noise: 0.05, look: true,  hold: true,  tetris: 1,    label: '챌린저 AI' }
+    { interval: 2600, blunder: 0.34, noise: 5.5, look: false, hold: false, tetris: 0, label: '아이언 AI' },
+    { interval: 2450, blunder: 0.26, noise: 4.5, look: false, hold: false, tetris: 0, label: '브론즈 AI' },
+    { interval: 2300, blunder: 0.19, noise: 3.6, look: false, hold: false, tetris: 0, label: '실버 AI' },
+    { interval: 2150, blunder: 0.14, noise: 3.0, look: false, hold: false, tetris: 0, label: '골드 AI' },
+    { interval: 2000, blunder: 0.11, noise: 2.4, look: false, hold: false, tetris: 0, label: '플래티넘 AI' },
+    { interval: 1900, blunder: 0.085, noise: 2.0, look: false, hold: false, tetris: 0, label: '에메랄드 AI' },
+    { interval: 1750, blunder: 0.05, noise: 1.4, look: true, hold: false, tetris: 0, label: '다이아 AI' },
+    { interval: 1600, blunder: 0.03, noise: 0.9, look: true, hold: true, tetris: 0.15, label: '마스터 AI' },
+    { interval: 1450, blunder: 0.015, noise: 0.6, look: true, hold: true, tetris: 0.35, label: '그마 AI' },
+    { interval: 1300, blunder: 0.006, noise: 0.3, look: true, hold: true, tetris: 0.6, label: '챌린저 AI' }
 ];
 
 // LP에 따라 다음 티어 실력 쪽으로 조금씩 올라감 (같은 티어 안에서도 IV보다 I이 강함)
