@@ -804,6 +804,9 @@
         border-color: rgba(250, 204, 21, 0.35);
     }
     .tier-ladder-item.current { border-color: #38f2ff; background: rgba(56, 242, 255, 0.16); box-shadow: 0 0 10px rgba(56, 242, 255, 0.22); }
+    .tier-divisions { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+    .tier-divisions span { font-size: 9px; color: #94a3b8; background: rgba(255,255,255,0.06); border-radius: 4px; padding: 1px 4px; white-space: nowrap; }
+    .tier-divisions span.on { color: #04121c; background: #38f2ff; font-weight: 900; }
     .apex-tag {
         display: inline-block; font-size: 9px; font-weight: 900; color: #fde047;
         background: rgba(126, 34, 206, 0.55); border: 1px solid rgba(250, 204, 21, 0.5);
@@ -980,7 +983,7 @@
                 </div>
                 <div class="profile-tier-row">
                     <span class="tier-svg-wrap" id="lobby-tier-emblem"></span>
-                    <span id="lobby-tier-text">아이언 · 0 LP</span>
+                    <span id="lobby-tier-text">아이언 IV · 0 LP</span>
                 </div>
             </div>
         </div>
@@ -2234,6 +2237,32 @@ function getTierIndexByLp(lp) {
     return idx;
 }
 
+// 세부 티어: 아이언~다이아몬드는 IV → III → II → I (마스터 이상은 세부 티어 없음)
+const DIVISION_NAMES = ['IV', 'III', 'II', 'I'];
+const DIVISION_OFFSETS = [0, 40, 75, 110]; // 티어 시작 LP 기준
+const DIVISION_TIER_COUNT = TIERS.findIndex(t => t.id === 'master');
+
+// 아이언 IV부터 챌린저까지 한 줄로 이어지는 랭크 단계 목록
+const RANK_STEPS = TIERS.flatMap((tier, tierIdx) => tierIdx < DIVISION_TIER_COUNT
+    ? DIVISION_NAMES.map((div, i) => ({ tierIdx, tier, div, name: `${tier.name} ${div}`, minLp: tier.minLp + DIVISION_OFFSETS[i] }))
+    : [{ tierIdx, tier, div: '', name: tier.name, minLp: tier.minLp }]);
+
+function getRankStepByLp(lp) {
+    let idx = 0;
+    for (let i = 0; i < RANK_STEPS.length; i++) {
+        if (lp >= RANK_STEPS[i].minLp) idx = i;
+    }
+    return idx;
+}
+
+function getRankByLp(lp) { return RANK_STEPS[getRankStepByLp(lp)]; }
+
+// 프로필(나/상대)의 표시용 랭크 이름. LP와 티어가 맞지 않으면(연습 봇 등) 티어 이름만 사용
+function rankNameOf(p) {
+    const rank = getRankByLp(Number(p.lp) || 0);
+    return rank.tierIdx === p.tierIdx ? rank.name : (TIERS[p.tierIdx] || TIERS[0]).name;
+}
+
 /**
  * 랭크 1:1 대전 LP 보상/차감 및 강등 여부 계산
  * - 상대가 나보다 높은 티어일 때 승리: 티어 차이 1단계당 +25 LP 추가 보너스
@@ -2575,7 +2604,7 @@ function updateLobbyUI() {
 
     const tier = TIERS[getTierIndexByLp(clientState.rankedLp)];
     document.getElementById('lobby-tier-emblem').innerHTML = createTierWingSvg(tier, 24);
-    document.getElementById('lobby-tier-text').innerText = `${tier.name} · ${clientState.rankedLp.toLocaleString()} LP`;
+    document.getElementById('lobby-tier-text').innerText = `${getRankByLp(clientState.rankedLp).name} · ${clientState.rankedLp.toLocaleString()} LP`;
 
     const bpLv = getBattlePassLevel();
     const xpMod = clientState.passXp % 100;
@@ -2916,7 +2945,7 @@ window.Leaderboard = (() => {
         const games = r.wins + r.losses;
         return `<span>${rank}${move}</span>
             <span class="lb-name">${esc(r.avatar)} ${esc(r.nickname)}</span>
-            <span class="lb-tier">${createTierWingSvg(t, 18)}<span>${t.name}</span></span>
+            <span class="lb-tier">${createTierWingSvg(t, 18)}<span>${t.name}</span><b>${getRankByLp(r.lp).div}</b></span>
             <span>${games ? Math.round(r.wins / games * 100) + '%' : '-'}</span>
             <span>${r[mode].toLocaleString()}</span>`;
     }
@@ -3000,6 +3029,7 @@ window.Leaderboard = (() => {
         const banner = `
             ${createTierWingSvg(TIERS[getTierIndexByLp(me.lp)], 130)}
             <span>${myRank ? '#' + myRank : '순위 없음'}</span>
+            <span>${getRankByLp(me.lp).name}</span>
             <b>${esc(me.nickname)} <small>${esc(me.tag)}</small></b>
             <b>${me[mode].toLocaleString()} ${unit}</b>`;
         // 내용이 같으면 다시 그리지 않아 엠블럼 애니메이션이 끊기지 않음
@@ -3119,7 +3149,7 @@ window.Social = (() => {
                         ${createTierWingSvg(tier, 28)}
                         <div class="c-row-info">
                             <b>${escapeHtml(f.avatar)} ${escapeHtml(f.nickname)} <small style="color:#94a3b8;">${escapeHtml(f.tag)}</small></b>
-                            <span>${tier.name} · ${f.lp.toLocaleString()} LP · 최고 ${f.best.toLocaleString()}점 (${escapeHtml(f.seen)} 기준)</span>
+                            <span>${getRankByLp(f.lp).name} · ${f.lp.toLocaleString()} LP · 최고 ${f.best.toLocaleString()}점 (${escapeHtml(f.seen)} 기준)</span>
                         </div>
                     </div>
                     <button type="button" class="fr-remove" data-pid="${escapeHtml(pid)}" onmouseenter="window.SFX && SFX.hover()" onclick="Social.remove(this)">${removeArmed === pid ? '정말 삭제?' : '삭제'}</button>
@@ -3170,7 +3200,7 @@ window.MatchResult = (() => {
             return `<div class="mr-row ${p.me ? 'me' : ''}" style="animation-delay:${i * 130}ms">
                 <div class="mr-rank r${players.length > 1 ? rank : 1}">${rank}</div>
                 <div class="mr-avatar">${escapeHtml(p.avatar)}</div>
-                <div class="mr-name"><b>${escapeHtml(p.name)}</b><span>${tier ? createTierWingSvg(tier, 13) + ' ' + tier.name : '연습 AI'}${p.title ? ' · ' + escapeHtml(p.title) : ''}</span></div>
+                <div class="mr-name"><b>${escapeHtml(p.name)}</b><span>${tier ? createTierWingSvg(tier, 13) + ' ' + rankNameOf(p) : '연습 AI'}${p.title ? ' · ' + escapeHtml(p.title) : ''}</span></div>
                 <canvas width="60" height="120" title="최종 보드"></canvas>
                 <div class="mr-stat"><b>${p.score.toLocaleString()}</b>${p.lines}줄 제거</div>
                 <div class="mr-friend" ${!p.me && !p.ai && p.pid ? `id="mr-friend" data-pid="${escapeHtml(p.pid)}"` : ''}>${friend}</div>
@@ -3183,7 +3213,7 @@ window.MatchResult = (() => {
     function mine() {
         return {
             me: true, name: clientState.nickname || '플레이어', avatar: clientState.avatar || '🧩', title: clientState.activeTitle,
-            tierIdx: getTierIndexByLp(clientState.rankedLp), score, lines, cells: grid
+            tierIdx: getTierIndexByLp(clientState.rankedLp), lp: clientState.rankedLp, score, lines, cells: grid
         };
     }
 
@@ -3414,8 +3444,9 @@ function renderClientModal() {
     } else if (currentModalType === 'ranking') {
         const curIdx = getTierIndexByLp(clientState.rankedLp);
         const curTier = TIERS[curIdx];
-        const nextTier = TIERS[curIdx + 1];
-        const nextInfo = nextTier ? `다음 승급(${nextTier.name})까지 ${(nextTier.minLp - clientState.rankedLp).toLocaleString()} LP` : '최고 티어 달성!';
+        const step = getRankStepByLp(clientState.rankedLp);
+        const next = RANK_STEPS[step + 1];
+        const nextInfo = next ? `다음 승급(${next.name})까지 ${(next.minLp - clientState.rankedLp).toLocaleString()} LP` : '최고 티어 달성!';
         const rw = clientState.rankedWins || 0, rl = clientState.rankedLosses || 0;
         const wr = (rw + rl) > 0 ? Math.round((rw / (rw + rl)) * 100) : 0;
         const acc = clientState.quizTotal > 0 ? Math.round((clientState.quizCorrect / clientState.quizTotal) * 100) : 0;
@@ -3426,7 +3457,7 @@ function renderClientModal() {
                 <div style="display:flex; align-items:center; gap:10px;">
                     ${createTierWingSvg(curTier, 40)}
                     <div class="c-row-info">
-                        <b>${clientState.nickname || '플레이어'} · ${curTier.name}${curTier.apex ? '<span class="apex-tag">APEX</span>' : ''}</b>
+                        <b>${clientState.nickname || '플레이어'} · ${RANK_STEPS[step].name}${curTier.apex ? '<span class="apex-tag">APEX</span>' : ''}</b>
                         <span>현재 ${clientState.rankedLp.toLocaleString()} LP (${nextInfo})</span>
                         <span>랭크 ${rw}승 ${rl}패 (승률 ${wr}%) · 친선 PvP ${clientState.pvpWins || 0}승 ${clientState.pvpLosses || 0}패 · 퀴즈 ${acc}%</span>
                     </div>
@@ -3454,6 +3485,8 @@ function renderClientModal() {
                         <div>
                             <b>${t.name}${t.apex ? '<span class="apex-tag">상위</span>' : ''}</b>
                             <div style="font-size:10px;color:#94a3b8;">${t.minLp.toLocaleString()} LP+</div>
+                            ${i < DIVISION_TIER_COUNT ? `<div class="tier-divisions">${RANK_STEPS.filter(r => r.tierIdx === i).map(r =>
+                                `<span class="${r === RANK_STEPS[step] ? 'on' : ''}">${r.div} ${r.minLp}</span>`).join('')}</div>` : ''}
                         </div>
                     </div>`).join('')}
             </div>
@@ -3653,11 +3686,12 @@ const PvP = (() => {
     function refreshRankedLobbyMyInfo() {
         const idx = getTierIndexByLp(clientState.rankedLp);
         const tier = TIERS[idx];
-        const nextTier = TIERS[idx + 1];
+        const step = getRankStepByLp(clientState.rankedLp);
+        const next = RANK_STEPS[step + 1];
         document.getElementById('ranked-my-emblem').innerHTML = createTierWingSvg(tier, 36);
-        document.getElementById('ranked-my-info').innerText = `${clientState.nickname || '플레이어'} · ${tier.name}`;
-        document.getElementById('ranked-my-lp-info').innerText = nextTier
-            ? `${clientState.rankedLp} LP · ${nextTier.name} 승급까지 ${nextTier.minLp - clientState.rankedLp} LP`
+        document.getElementById('ranked-my-info').innerText = `${clientState.nickname || '플레이어'} · ${RANK_STEPS[step].name}`;
+        document.getElementById('ranked-my-lp-info').innerText = next
+            ? `${clientState.rankedLp} LP · ${next.name} 승급까지 ${next.minLp - clientState.rankedLp} LP`
             : `${clientState.rankedLp} LP · 최고 티어(챌린저)`;
     }
 
@@ -3767,7 +3801,7 @@ const PvP = (() => {
             avatar: aiAvatar,
             tierIdx: aiTierIdx,
             tierName: aiTier.name,
-            lp: aiTier.minLp + Math.floor(Math.random() * 85),
+            lp: aiTier.minLp + Math.floor(Math.random() * 150),
             isAi: true
         };
     }
@@ -3799,11 +3833,11 @@ const PvP = (() => {
 
         document.getElementById('rk-me-av').innerText = me.avatar;
         document.getElementById('rk-me-nm').innerText = me.nickname;
-        document.getElementById('rk-me-tr').innerHTML = `${createTierWingSvg(myTier, 16)} ${myTier.name}`;
+        document.getElementById('rk-me-tr').innerHTML = `${createTierWingSvg(myTier, 16)} ${rankNameOf(me)}`;
 
         document.getElementById('rk-opp-av').innerText = oppProfile.avatar;
         document.getElementById('rk-opp-nm').innerText = oppProfile.nickname;
-        document.getElementById('rk-opp-tr').innerHTML = `${createTierWingSvg(oppTier, 16)} ${oppTier.name}`;
+        document.getElementById('rk-opp-tr').innerHTML = `${createTierWingSvg(oppTier, 16)} ${rankNameOf(oppProfile)}`;
 
         const winPill = document.getElementById('stake-win-pill');
         const losePill = document.getElementById('stake-lose-pill');
@@ -3812,13 +3846,13 @@ const PvP = (() => {
 
         if (stakes.instantDemote) {
             losePill.className = 'stake-pill demote';
-            losePill.innerHTML = `⚠️ 패배 시 <b>${stakes.displayLoss} LP · 즉시 강등!</b><br><span style="font-size:10px;">${myTier.name} → ${TIERS[stakes.loseTierIdx].name} (${stakes.loseTargetLp} LP)</span>`;
+            losePill.innerHTML = `⚠️ 패배 시 <b>${stakes.displayLoss} LP · 즉시 강등!</b><br><span style="font-size:10px;">${rankNameOf(me)} → ${getRankByLp(stakes.loseTargetLp).name} (${stakes.loseTargetLp} LP)</span>`;
         } else {
             losePill.className = 'stake-pill lose';
             const subNote = clientState.rankedLp === 0
                 ? '최소 0 LP 하한 적용'
-                : (stakes.loseTierIdx < stakes.myTierIdx
-                    ? `강등 위험 (${myTier.name} → ${TIERS[stakes.loseTierIdx].name})`
+                : (getRankStepByLp(stakes.loseTargetLp) < getRankStepByLp(clientState.rankedLp)
+                    ? `강등 위험 (${rankNameOf(me)} → ${getRankByLp(stakes.loseTargetLp).name})`
                     : `패배 시 ${stakes.loseTargetLp} LP`);
             losePill.innerHTML = `💀 패배 시 <b>${stakes.displayLoss} LP</b><br><span style="font-size:10px;opacity:0.9;">${subNote}</span>`;
         }
@@ -3827,13 +3861,13 @@ const PvP = (() => {
         const readyStatus = document.getElementById('ranked-ready-status');
         if (isBot) {
             startBtn.style.display = 'block';
-            readyStatus.innerHTML = `🤖 <b>${oppTier.name}</b> 등급 AI 라이벌이 매칭되었습니다! 준비되면 시작하세요.`;
+            readyStatus.innerHTML = `🤖 <b>${rankNameOf(oppProfile)}</b> 등급 AI 라이벌이 매칭되었습니다! 준비되면 시작하세요.`;
         } else if (isHost) {
             startBtn.style.display = 'block';
-            readyStatus.innerHTML = `✅ 실제 유저(<b>${oppTier.name}</b>)와 매칭되었습니다! 시작 버튼을 눌러주세요.`;
+            readyStatus.innerHTML = `✅ 실제 유저(<b>${rankNameOf(oppProfile)}</b>)와 매칭되었습니다! 시작 버튼을 눌러주세요.`;
         } else {
             startBtn.style.display = 'none';
-            readyStatus.innerHTML = `⏳ 실제 유저(<b>${oppTier.name}</b>)와 매칭 완료! 호스트 시작 대기 중...`;
+            readyStatus.innerHTML = `⏳ 실제 유저(<b>${rankNameOf(oppProfile)}</b>)와 매칭 완료! 호스트 시작 대기 중...`;
         }
     }
 
@@ -3981,11 +4015,11 @@ const PvP = (() => {
 
         document.getElementById('pvp-me-av').innerText = me.avatar;
         document.getElementById('pvp-me-nm').innerText = me.nickname;
-        document.getElementById('pvp-me-tr').innerText = me.tierName;
+        document.getElementById('pvp-me-tr').innerText = rankNameOf(me);
 
         document.getElementById('pvp-opp-av').innerText = oppProfile.avatar;
         document.getElementById('pvp-opp-nm').innerText = oppProfile.nickname;
-        document.getElementById('pvp-opp-tr').innerText = oppProfile.tierName;
+        document.getElementById('pvp-opp-tr').innerText = rankNameOf(oppProfile);
 
         const startBtn = document.getElementById('pvp-start-match-btn');
         if (isHost) {
@@ -4055,10 +4089,10 @@ const PvP = (() => {
         document.getElementById('opp-avatar').innerText = oppProfile.avatar;
         document.getElementById('opp-name').innerText = oppProfile.nickname;
         document.getElementById('opp-score-txt').innerText = isRankedSession
-            ? `${oppTier.name} · 0점`
+            ? `${rankNameOf(oppProfile)} · 0점`
             : '0점 · 0줄';
         document.getElementById('opp-status-pill').innerText = isRankedSession
-            ? (isBot ? `🏆 ${oppTier.name} AI` : `🏆 랭크 · ${oppTier.name}`)
+            ? (isBot ? `🏆 ${rankNameOf(oppProfile)} AI` : `🏆 랭크 · ${rankNameOf(oppProfile)}`)
             : (isBot ? '🤖 친선 AI' : `방 ${roomCode}`);
 
         resetGame();
@@ -4126,7 +4160,7 @@ const PvP = (() => {
             oppLines = msg.lines || 0;
             const oppTier = TIERS[oppProfile.tierIdx] || TIERS[0];
             document.getElementById('opp-score-txt').innerText = isRankedSession
-                ? `${oppTier.name} · ${oppScore.toLocaleString()}점`
+                ? `${rankNameOf(oppProfile)} · ${oppScore.toLocaleString()}점`
                 : `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
             drawOpponentBoard();
         } else if (msg.type === 'attack') {
@@ -4263,7 +4297,7 @@ const PvP = (() => {
             const me = MatchResult.mine();
             const rival = {
                 name: oppProfile.nickname, avatar: oppProfile.avatar, title: isBot ? '' : oppProfile.title,
-                tierIdx: isBot && !isRankedSession ? null : oppTierIdx,
+                tierIdx: isBot && !isRankedSession ? null : oppTierIdx, lp: oppProfile.lp,
                 score: Number(oppScore) || 0, lines: Number(oppLines) || 0, cells: oppGrid,
                 ai: isBot, pid: isBot ? null : oppProfile.pid
             };
@@ -4304,13 +4338,18 @@ const PvP = (() => {
             const newTier = TIERS[newTierIdx];
             promoted = newTierIdx > prevTierIdx;
             demoted = newTierIdx < prevTierIdx;
+            // 같은 티어 안에서의 세부 티어 변화
+            const prevRank = getRankByLp(prevLp);
+            const newRank = getRankByLp(newLp);
+            const divisionUp = !promoted && !demoted && newRank.minLp > prevRank.minLp;
+            const divisionDown = !promoted && !demoted && newRank.minLp < prevRank.minLp;
 
             const today = new Date().toLocaleDateString('ko-KR');
             clientState.rankedHistory.unshift({
                 win: didWin,
                 demoted,
                 oppName: oppProfile.nickname,
-                oppTier: oppTier.name,
+                oppTier: rankNameOf(oppProfile),
                 score,
                 lines,
                 lpDelta: didWin ? stakes.winGain : (prevLp === 0 ? stakes.displayLoss : lpDelta),
@@ -4328,14 +4367,24 @@ const PvP = (() => {
             let tierBannerHtml = '';
             if (promoted) {
                 tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(250,204,21,0.18); border:1.5px solid #fde047; color:#fef08a; font-weight:900;">
-                    🎉 티어 승급! ${prevTier.name} → ${newTier.name}
+                    🎉 티어 승급! ${prevRank.name} → ${newRank.name}
                 </div>`;
             } else if (demoted) {
                 const demoteReason = stakes.instantDemote
                     ? `상위 티어 패배 패널티 (${lpDelta} LP 하락 · 즉시 강등)`
                     : `LP 하락으로 기준 미만 (${lpDelta} LP)`;
                 tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(225,29,72,0.22); border:1.5px solid #fb7185; color:#fecdd3; font-weight:900;">
-                    ⬇️ 강등! ${prevTier.name} → ${newTier.name}<br><span style="font-size:11px; font-weight:700;">(${demoteReason})</span>
+                    ⬇️ 강등! ${prevRank.name} → ${newRank.name}<br><span style="font-size:11px; font-weight:700;">(${demoteReason})</span>
+                </div>`;
+            }
+
+            if (divisionUp) {
+                tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(56,242,255,0.14); border:1.5px solid #38f2ff; color:#cffafe; font-weight:900;">
+                    ⬆️ 세부 티어 승급! ${prevRank.name} → ${newRank.name}
+                </div>`;
+            } else if (divisionDown) {
+                tierBannerHtml = `<div style="margin-top:10px; padding:8px 10px; border-radius:10px; background:rgba(148,163,184,0.16); border:1.5px solid #94a3b8; color:#e2e8f0; font-weight:900;">
+                    ⬇️ 세부 티어 하락: ${prevRank.name} → ${newRank.name}
                 </div>`;
             }
 
@@ -4349,9 +4398,9 @@ const PvP = (() => {
                     ${didWin ? '상대를 제압하고 랭크 승리!' : '아쉽게 패배했습니다!'} (${reasonText})
                 </div>
                 <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:8px; font-size:12px;">
-                    <span>${createTierWingSvg(newTier, 22)} <b>${newTier.name}</b> (${newLp} LP)</span>
+                    <span>${createTierWingSvg(newTier, 22)} <b>${newRank.name}</b> (${newLp} LP)</span>
                     <span style="color:#94a3b8;">vs</span>
-                    <span>${createTierWingSvg(oppTier, 22)} <b>${oppTier.name}</b></span>
+                    <span>${createTierWingSvg(oppTier, 22)} <b>${rankNameOf(oppProfile)}</b></span>
                 </div>
                 LP 변동: <b style="font-size:16px; color:${didWin ? '#4dff88' : '#fb7185'};">${lpDisplayText}</b>${bonusNote}<br>
                 나: <b style="color:#ffd76b;">${score.toLocaleString()}점</b> (${lines}줄) &nbsp;vs&nbsp; ${oppProfile.nickname}: <b style="color:#fda4af;">${oppScore.toLocaleString()}점</b><br>
@@ -4595,14 +4644,14 @@ const PvP = (() => {
                         document.getElementById('opp-status-pill').innerText = `🔥 ${oppTier.name} AI ${atk}줄 공격!`;
                         receiveAttack(atk, `${oppTier.name} AI 공격`);
                     } else {
-                        document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${oppTier.name} AI` : '🤖 친선 AI';
+                        document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${rankNameOf(oppProfile)} AI` : '🤖 친선 AI';
                     }
                 } else {
                     oppScore += 20;
-                    document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${oppTier.name} AI` : '🤖 친선 AI';
+                    document.getElementById('opp-status-pill').innerText = isRankedSession ? `🏆 ${rankNameOf(oppProfile)} AI` : '🤖 친선 AI';
                 }
                 document.getElementById('opp-score-txt').innerText = isRankedSession
-                    ? `${oppTier.name} · ${oppScore.toLocaleString()}점`
+                    ? `${rankNameOf(oppProfile)} · ${oppScore.toLocaleString()}점`
                     : `${oppScore.toLocaleString()}점 · ${oppLines}줄`;
                 drawOpponentBoard();
             }, Math.min(200, Math.floor(aiCfg.interval * 0.25)));
@@ -4629,14 +4678,14 @@ const PvP = (() => {
                 const demoted = newTier.id !== prevTier.id;
                 clientState.rankedHistory.unshift({
                     win: false, demoted,
-                    oppName: oppProfile.nickname, oppTier: (TIERS[oppTierIdx] || TIERS[0]).name,
+                    oppName: oppProfile.nickname, oppTier: rankNameOf(oppProfile),
                     score, lines, lpDelta: stakes.loseDelta,
                     date: new Date().toLocaleDateString('ko-KR')
                 });
                 clientState.rankedHistory = clientState.rankedHistory.slice(0, 5);
                 saveClientState();
                 showToast(demoted
-                    ? `⬇️ 랭크 중도 포기 (${stakes.loseDelta} LP · ${newTier.name} 강등!)`
+                    ? `⬇️ 랭크 중도 포기 (${stakes.loseDelta} LP · ${getRankByLp(clientState.rankedLp).name} 강등!)`
                     : `💀 랭크 중도 포기 (${stakes.displayLoss} LP)`);
             }
         }
