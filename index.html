@@ -1613,7 +1613,6 @@
             </div>
             <div id="quiz-question" style="font-size:14px; line-height:1.6; color:#f0e6ff; margin-bottom:14px;"></div>
             <div id="quiz-options"></div>
-            <div id="quiz-feedback" style="font-weight:bold; margin:10px 0; min-height:20px; font-size:13px;"></div>
         </div>
     </div>
 </div>
@@ -2227,19 +2226,30 @@ const TIERS = [
     { id: 'challenger',  name: '챌린저',       minLp: 1400, c1: '#fde047', c2: '#0284c7', gem: '#ffffff', apex: false }
 ];
 
-// 티어별 AI 난이도 프로파일 (속도, 배치 오차 노이즈, 회전 탐색 수)
+// 티어별 AI 실력
+// interval: 블록 1개를 놓는 시간(ms) · blunder: 아무 데나 놓을 확률 · noise: 판단 흔들림
+// look: 다음 블록까지 계산 · hold: 홀드 사용 · tetris: 한 줄을 비워 4줄 공격을 노릴 확률
 const TIER_AI_PROFILES = [
-    { interval: 1620, noise: 6.4, rotCount: 2, label: '아이언 AI' },
-    { interval: 1460, noise: 5.2, rotCount: 2, label: '브론즈 AI' },
-    { interval: 1300, noise: 4.1, rotCount: 2, label: '실버 AI' },
-    { interval: 1150, noise: 3.1, rotCount: 4, label: '골드 AI' },
-    { interval: 1010, noise: 2.3, rotCount: 4, label: '플래티넘 AI' },
-    { interval: 890,  noise: 1.7, rotCount: 4, label: '에메랄드 AI' },
-    { interval: 780,  noise: 1.2, rotCount: 4, label: '다이아 AI' },
-    { interval: 680,  noise: 0.85, rotCount: 4, label: '마스터 AI' },
-    { interval: 590,  noise: 0.60, rotCount: 4, label: '그마 AI' },
-    { interval: 510,  noise: 0.42, rotCount: 4, label: '챌린저 AI' }
+    { interval: 1700, blunder: 0.30,  noise: 5.0,  look: false, hold: false, tetris: 0,    label: '아이언 AI' },
+    { interval: 1580, blunder: 0.20,  noise: 3.8,  look: false, hold: false, tetris: 0,    label: '브론즈 AI' },
+    { interval: 1460, blunder: 0.12,  noise: 2.8,  look: false, hold: false, tetris: 0,    label: '실버 AI' },
+    { interval: 1350, blunder: 0.07,  noise: 2.0,  look: false, hold: false, tetris: 0,    label: '골드 AI' },
+    { interval: 1250, blunder: 0.04,  noise: 1.3,  look: true,  hold: false, tetris: 0,    label: '플래티넘 AI' },
+    { interval: 1150, blunder: 0.025, noise: 0.9,  look: true,  hold: true,  tetris: 0.25, label: '에메랄드 AI' },
+    { interval: 1060, blunder: 0.012, noise: 0.6,  look: true,  hold: true,  tetris: 0.40, label: '다이아 AI' },
+    { interval: 980,  blunder: 0.006, noise: 0.35, look: true,  hold: true,  tetris: 0.65, label: '마스터 AI' },
+    { interval: 900,  blunder: 0.002, noise: 0.18, look: true,  hold: true,  tetris: 0.85, label: '그마 AI' },
+    { interval: 820,  blunder: 0,     noise: 0.05, look: true,  hold: true,  tetris: 1,    label: '챌린저 AI' }
 ];
+
+// LP에 따라 다음 티어 실력 쪽으로 조금씩 올라감 (같은 티어 안에서도 IV보다 I이 강함)
+function getAiProfile(tierIdx, lp) {
+    const i = Math.max(0, Math.min(TIER_AI_PROFILES.length - 1, tierIdx || 0));
+    const cur = TIER_AI_PROFILES[i], next = TIER_AI_PROFILES[i + 1] || cur;
+    const f = Math.max(0, Math.min(1, ((Number(lp) || 0) - TIERS[i].minLp) / 150));
+    const mix = k => cur[k] + (next[k] - cur[k]) * f;
+    return { interval: Math.round(mix('interval')), blunder: mix('blunder'), noise: mix('noise'), look: cur.look, hold: cur.hold, tetris: mix('tetris') };
+}
 
 const AI_RIVAL_NAMES = [
     '블록깎는장인', '네온스택커', '티스핀마스터', '시안드롭KR', '헥스텍기사',
@@ -4575,33 +4585,99 @@ const PvP = (() => {
         }
     }
 
-    // 티어별 AI 휴리스틱 평가 (노이즈가 낮을수록 정교하고 빈틈없이 쌓음)
-    function evaluateBotPlacement(cells, px, py, noise) {
-        let holes = 0, aggHeight = 0, bumpiness = 0, completeLines = 0;
-        const temp = oppGrid.map(r => [...r]);
-        for (const [cx, cy] of cells) {
-            const gx = px + cx, gy = py + cy;
-            if (gy >= 0 && gy < ROWS && gx >= 0 && gx < COLS) temp[gy][gx] = '#fff';
-        }
-        for (let y = 0; y < ROWS; y++) {
-            if (temp[y].every(c => c !== null)) completeLines++;
-        }
-        const colHeights = [];
+    // 블록을 놓았을 때의 보드(줄 삭제 후)와 지운 줄 수
+    function botSimulate(board, cells, px, py) {
+        const next = board.map(r => r.slice());
+        for (const [cx, cy] of cells) next[py + cy][px + cx] = '#fff';
+        const rest = next.filter(r => !r.every(c => c !== null));
+        const lines = ROWS - rest.length;
+        while (rest.length < ROWS) rest.unshift(Array(COLS).fill(null));
+        return { board: rest, lines };
+    }
+
+    // 보드 평가. build=true면 오른쪽 끝 줄을 비워 두고 4줄(테트리스) 공격을 준비
+    function evaluateBotBoard(board, cleared, build) {
+        let holes = 0, covered = 0, aggHeight = 0, bumpiness = 0, maxHeight = 0;
+        const heights = [];
         for (let x = 0; x < COLS; x++) {
-            let blockSeen = false, colH = 0;
+            let height = 0, blocks = 0;
             for (let y = 0; y < ROWS; y++) {
-                if (temp[y][x]) {
-                    if (!blockSeen) { colH = ROWS - y; aggHeight += colH; blockSeen = true; }
-                } else if (blockSeen) {
+                if (board[y][x]) {
+                    if (!height) height = ROWS - y;
+                    blocks++;
+                } else if (height) {
                     holes++;
+                    covered += blocks; // 깊이 파묻힌 구멍일수록 불리
                 }
             }
-            colHeights.push(colH);
+            heights.push(height);
+            aggHeight += height;
+            maxHeight = Math.max(maxHeight, height);
         }
-        for (let x = 0; x < COLS - 1; x++) bumpiness += Math.abs(colHeights[x] - colHeights[x + 1]);
+        const building = build && maxHeight < 12 && holes < 2; // 위험하면 생존 우선
+        const last = building ? COLS - 2 : COLS - 1;
+        for (let x = 0; x < last; x++) bumpiness += Math.abs(heights[x] - heights[x + 1]);
 
-        const lineWeight = completeLines >= 2 ? completeLines * 18 : completeLines * 9;
-        return lineWeight - holes * 5.8 - aggHeight * 0.52 - bumpiness * 0.28 + (Math.random() - 0.5) * noise * 2;
+        let score = -holes * 7.5 - covered * 0.6 - aggHeight * 0.45 - bumpiness * 0.35;
+        if (maxHeight > 13) score -= (maxHeight - 13) * 6;
+        if (building) {
+            score -= heights[COLS - 1] * 3.5;
+            score += cleared === 4 ? 60 : -cleared * 7;
+        } else {
+            score += cleared >= 2 ? cleared * 6 : cleared * 3;
+        }
+        return score;
+    }
+
+    function botPlacements(board, key) {
+        const list = [];
+        for (const cells of getBotRotations(key, 4)) {
+            const minX = Math.min(...cells.map(c => c[0]));
+            const maxX = Math.max(...cells.map(c => c[0]));
+            for (let px = -minX; px <= COLS - 1 - maxX; px++) {
+                const fits = y => cells.every(([cx, cy]) => y + cy < ROWS && (y + cy < 0 || !board[y + cy][px + cx]));
+                let py = -1;
+                while (fits(py + 1)) py++;
+                if (py < 0 || !fits(py)) continue;
+                list.push({ key, cells, px, py });
+            }
+        }
+        return list;
+    }
+
+    // 홀드/다음 블록까지 고려해 이번에 둘 위치를 결정
+    function chooseBotMove(board, bag, held, cfg, build) {
+        const options = [{ key: bag[0], held, used: 1, nextKey: bag[1] }];
+        if (cfg.hold) {
+            const swapped = held || bag[1];
+            options.push({ key: swapped, held: bag[0], used: held ? 1 : 2, nextKey: held ? bag[1] : bag[2] });
+        }
+        const all = [];
+        for (const opt of options) {
+            for (const m of botPlacements(board, opt.key)) {
+                const sim = botSimulate(board, m.cells, m.px, m.py);
+                const base = evaluateBotBoard(sim.board, sim.lines, build);
+                all.push({ ...m, ...opt, key: opt.key, sim, base, sc: base + (Math.random() - 0.5) * cfg.noise * 2 });
+            }
+        }
+        if (!all.length) return null;
+        // 실수: 낮은 티어일수록 자주 엉뚱한 곳에 둠
+        if (Math.random() < cfg.blunder) return all[Math.floor(Math.random() * all.length)];
+        all.sort((a, b) => b.sc - a.sc);
+        if (!cfg.look) return all[0];
+
+        let best = null, bestScore = -Infinity;
+        for (const m of all.slice(0, 10)) {
+            let future = -1000;
+            for (const n of botPlacements(m.sim.board, m.nextKey)) {
+                const sim = botSimulate(m.sim.board, n.cells, n.px, n.py);
+                future = Math.max(future, evaluateBotBoard(sim.board, sim.lines, build));
+            }
+            const lineBonus = m.sim.lines === 4 ? 60 : (build ? -m.sim.lines * 4 : m.sim.lines * 4);
+            const total = future + lineBonus + (m.sc - m.base);
+            if (total > bestScore) { best = m; bestScore = total; }
+        }
+        return best;
     }
 
     function getBotRotations(key, maxCount) {
@@ -4625,7 +4701,9 @@ const PvP = (() => {
         botBag = [...SHAPE_KEYS].sort(() => Math.random() - 0.5);
 
         const aiTierIdx = Math.max(0, Math.min(TIER_AI_PROFILES.length - 1, oppProfile.tierIdx || 0));
-        const aiCfg = TIER_AI_PROFILES[aiTierIdx];
+        const aiCfg = getAiProfile(aiTierIdx, oppProfile.lp);
+        const aiBuilds = Math.random() < aiCfg.tetris; // 이번 판에 4줄 공격을 노릴지
+        let botHold = null;
         const oppTier = TIERS[aiTierIdx] || TIERS[0];
 
         botTimer = setInterval(() => {
@@ -4648,37 +4726,18 @@ const PvP = (() => {
                 drawOpponentBoard();
             }
 
-            // 2. 7-bag에서 블록 선택 후 티어 난이도에 맞춰 최적 위치 탐색
-            if (botBag.length === 0) botBag = [...SHAPE_KEYS].sort(() => Math.random() - 0.5);
-            const key = botBag.shift();
-            const shape = SHAPES[key];
-            const candidates = getBotRotations(key, aiCfg.rotCount);
-
-            let best = null;
-            for (const cells of candidates) {
-                const minX = Math.min(...cells.map(c => c[0]));
-                const maxX = Math.max(...cells.map(c => c[0]));
-                for (let px = -minX; px <= COLS - 1 - maxX; px++) {
-                    let py = -1;
-                    while (true) {
-                        let hit = false;
-                        for (const [cx, cy] of cells) {
-                            const ny = py + cy + 1, nx = px + cx;
-                            if (ny >= ROWS || (ny >= 0 && oppGrid[ny][nx])) { hit = true; break; }
-                        }
-                        if (hit) break;
-                        py++;
-                    }
-                    if (py < 0) continue;
-                    const sc = evaluateBotPlacement(cells, px, py, aiCfg.noise);
-                    if (!best || sc > best.sc) best = { cells, px, py, sc };
-                }
-            }
+            // 2. 7-bag에서 블록을 꺼내 티어 실력에 맞춰 위치 결정
+            while (botBag.length < 3) botBag.push(...newBag());
+            const best = chooseBotMove(oppGrid, botBag, botHold, aiCfg, aiBuilds);
 
             if (!best) {
                 finishDuelMatch(true, `${oppTier.name} AI 격파!`);
                 return;
             }
+
+            botBag.splice(0, best.used);
+            botHold = best.held;
+            const shape = SHAPES[best.key];
 
             // 낙하 프리뷰 표시 후 착지
             oppCurrent = { x: best.px, y: Math.max(0, best.py - 3), cells: best.cells, color: shape.color };
@@ -5151,9 +5210,8 @@ function clearLines() {
     return cleared;
 }
 
-// 퀴즈 제한 시간(초)과 정답을 보여준 뒤 게임으로 돌아가기까지의 시간(초)
+// 퀴즈 제한 시간(초)
 const QUIZ_LIMIT_SEC = 10;
-const QUIZ_RESULT_SEC = 1.5;
 let quizTick = null, quizAnswered = true, quizBarAnim = null;
 
 function stopQuizTimer() {
@@ -5182,7 +5240,6 @@ function triggerQuiz() {
     }
     currentQuiz = shuffledQuizBank[currentQuizIndex++];
     document.getElementById('quiz-question').innerText = currentQuiz.q;
-    document.getElementById('quiz-feedback').innerText = '';
     const optDiv = document.getElementById('quiz-options');
     optDiv.innerHTML = '';
     currentQuiz.opts.forEach((opt, i) => {
@@ -5213,12 +5270,6 @@ function answerQuiz(i) {
     const correct = i === currentQuiz.answer;
     clientState.quizTotal++;
     matchQuizTotal++;
-    document.querySelectorAll('.quiz-opt').forEach((b, idx) => {
-        b.disabled = true;
-        if (idx === currentQuiz.answer) b.classList.add('correct');
-        else if (idx === i && !correct) b.classList.add('wrong');
-    });
-    const fb = document.getElementById('quiz-feedback');
     if (correct) {
         const reward = activeMatchMode === 'quiz' ? 50 : 30;
         matchCoins += reward;
@@ -5228,21 +5279,15 @@ function answerQuiz(i) {
         clientState.passXp += 20;
         clientState.dailyMission.quizCorrectToday++;
         SFX.correct();
-        if (isDuelMode()) {
-            PvP.sendAttack(2, '과학 퀴즈 정답');
-            fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 &amp; 상대에게 2줄 공격!</span>`;
-        } else {
-            fb.innerHTML = `<span style="color:#4dff88;">⭕ 정답! +${reward}🪙 매치 코인 획득!</span>`;
-        }
+        if (isDuelMode()) PvP.sendAttack(2, '과학 퀴즈 정답');
     } else {
         addGarbageRow();
         SFX.wrong();
-        fb.innerHTML = `<span style="color:#ff4d4d;">${i < 0 ? '⏰ 시간 초과!' : '❌ 오답!'} 방해 줄이 추가됩니다.</span>`;
     }
     saveClientState();
     updateHud();
-    if (gameOver) return;
-    startQuizCountdown(QUIZ_RESULT_SEC, () => {}, () => afterQuiz());
+    floatingTexts.push({ x: boardCanvas.width / 2, y: boardCanvas.height * 0.55, text: correct ? '⭕ 정답!' : (i < 0 ? '⏰ 시간 초과!' : '❌ 오답!'), life: 1 });
+    afterQuiz(); // 정답은 보여주지 않고 바로 게임으로 복귀
 }
 
 function afterQuiz() {
