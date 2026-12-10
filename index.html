@@ -2228,18 +2228,18 @@ const TIERS = [
 
 // 티어별 AI 실력
 // interval: 블록 1개를 놓는 시간(ms) · blunder: 아무 데나 놓을 확률 · noise: 판단 흔들림
-// look: 다음 블록까지 계산 · hold: 홀드 사용 · tetris: 한 줄을 비워 4줄 공격을 노릴 확률
+// look: 다음 블록까지 계산할 확률 · hold: 홀드 사용 · tetris: 한 줄을 비워 4줄 공격을 노릴 확률
 const TIER_AI_PROFILES = [
-    { interval: 2600, blunder: 0.34, noise: 5.5, look: false, hold: false, tetris: 0, label: '아이언 AI' },
-    { interval: 2450, blunder: 0.26, noise: 4.5, look: false, hold: false, tetris: 0, label: '브론즈 AI' },
-    { interval: 2300, blunder: 0.19, noise: 3.6, look: false, hold: false, tetris: 0, label: '실버 AI' },
-    { interval: 2150, blunder: 0.14, noise: 3.0, look: false, hold: false, tetris: 0, label: '골드 AI' },
-    { interval: 2000, blunder: 0.11, noise: 2.4, look: false, hold: false, tetris: 0, label: '플래티넘 AI' },
-    { interval: 1900, blunder: 0.085, noise: 2.0, look: false, hold: false, tetris: 0, label: '에메랄드 AI' },
-    { interval: 1750, blunder: 0.05, noise: 1.4, look: true, hold: false, tetris: 0, label: '다이아 AI' },
-    { interval: 1600, blunder: 0.03, noise: 0.9, look: true, hold: true, tetris: 0.15, label: '마스터 AI' },
-    { interval: 1450, blunder: 0.015, noise: 0.6, look: true, hold: true, tetris: 0.35, label: '그마 AI' },
-    { interval: 1300, blunder: 0.006, noise: 0.3, look: true, hold: true, tetris: 0.6, label: '챌린저 AI' }
+    { interval: 2600, blunder: 0.34, noise: 5.5, look: 0, hold: false, tetris: 0, label: '아이언 AI' },
+    { interval: 2450, blunder: 0.26, noise: 4.5, look: 0, hold: false, tetris: 0, label: '브론즈 AI' },
+    { interval: 2300, blunder: 0.19, noise: 3.6, look: 0, hold: false, tetris: 0, label: '실버 AI' },
+    { interval: 2150, blunder: 0.14, noise: 3.0, look: 0, hold: false, tetris: 0, label: '골드 AI' },
+    { interval: 2020, blunder: 0.11, noise: 2.5, look: 0.08, hold: false, tetris: 0, label: '플래티넘 AI' },
+    { interval: 1900, blunder: 0.085, noise: 2.1, look: 0.18, hold: false, tetris: 0, label: '에메랄드 AI' },
+    { interval: 1790, blunder: 0.068, noise: 1.75, look: 0.28, hold: false, tetris: 0, label: '다이아 AI' },
+    { interval: 1600, blunder: 0.053, noise: 1.45, look: 0.38, hold: false, tetris: 0, label: '마스터 AI' },
+    { interval: 1420, blunder: 0.04, noise: 1.15, look: 0.5, hold: true, tetris: 0, label: '그마 AI' },
+    { interval: 1250, blunder: 0.028, noise: 0.9, look: 0.65, hold: true, tetris: 0, label: '챌린저 AI' }
 ];
 
 // LP에 따라 다음 티어 실력 쪽으로 조금씩 올라감 (같은 티어 안에서도 IV보다 I이 강함)
@@ -2248,8 +2248,11 @@ function getAiProfile(tierIdx, lp) {
     const cur = TIER_AI_PROFILES[i], next = TIER_AI_PROFILES[i + 1] || cur;
     const f = Math.max(0, Math.min(1, ((Number(lp) || 0) - TIERS[i].minLp) / 150));
     const mix = k => cur[k] + (next[k] - cur[k]) * f;
-    return { interval: Math.round(mix('interval')), blunder: mix('blunder'), noise: mix('noise'), look: cur.look, hold: cur.hold, tetris: mix('tetris') };
+    return { interval: Math.round(mix('interval')), blunder: mix('blunder'), noise: mix('noise'), look: mix('look'), hold: cur.hold, tetris: mix('tetris') };
 }
+
+// AI가 한 번에 보내는 방해 줄 (지운 줄 수 0~4 기준). 4줄을 지워도 2줄까지만
+const AI_ATTACK_TABLE = [0, 0, 1, 1, 2];
 
 const AI_RIVAL_NAMES = [
     '블록깎는장인', '네온스택커', '티스핀마스터', '시안드롭KR', '헥스텍기사',
@@ -4664,7 +4667,7 @@ const PvP = (() => {
         // 실수: 낮은 티어일수록 자주 엉뚱한 곳에 둠
         if (Math.random() < cfg.blunder) return all[Math.floor(Math.random() * all.length)];
         all.sort((a, b) => b.sc - a.sc);
-        if (!cfg.look) return all[0];
+        if (Math.random() >= cfg.look) return all[0];
 
         let best = null, bestScore = -Infinity;
         for (const m of all.slice(0, 10)) {
@@ -4769,7 +4772,7 @@ const PvP = (() => {
                 if (cleared > 0) {
                     oppLines += cleared;
                     oppScore += [0, 100, 300, 500, 800][cleared] || cleared * 200;
-                    const atk = [0, 0, 1, 2, 4][cleared] || 0;
+                    const atk = AI_ATTACK_TABLE[cleared] || 0;
                     if (atk > 0) {
                         document.getElementById('opp-status-pill').innerText = `🔥 ${oppTier.name} AI ${atk}줄 공격!`;
                         receiveAttack(atk, `${oppTier.name} AI 공격`);
