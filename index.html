@@ -757,10 +757,12 @@
         color: #f0e6ff; font-size: 13px; font-weight: bold; cursor: pointer;
     }
     .quiz-opt:hover:not(:disabled) { border-color: #60a5fa; background: #273257; }
-    #quiz-timer { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; }
-    #quiz-timer-fill { height: 100%; width: 100%; background: #38f2ff; }
-    #quiz-timer.urgent #quiz-timer-fill { background: #ef4444; }
-    #quiz-timer-txt { font-size: 12px; font-weight: 900; color: #cbd5e1; margin: 5px 0 10px; }
+    #quiz-timer-box { margin-bottom: 16px; }
+    #quiz-timer-num { font-size: 64px; line-height: 1.1; font-weight: 900; color: #38f2ff; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(56,242,255,0.55); margin-bottom: 8px; }
+    #quiz-timer { height: 22px; border-radius: 11px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); overflow: hidden; }
+    #quiz-timer-fill { height: 100%; width: 100%; background: #38f2ff; transform-origin: left center; will-change: transform; }
+    #quiz-timer-box.urgent #quiz-timer-num { color: #ff4d4d; text-shadow: 0 0 18px rgba(255,77,77,0.6); }
+    #quiz-timer-box.urgent #quiz-timer-fill { background: #ef4444; }
     #afk-warning {
         display: none; position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%);
         z-index: 99999; pointer-events: none; white-space: nowrap; padding: 9px 16px; border-radius: 10px;
@@ -1605,12 +1607,13 @@
     <div class="modal-card" style="max-width:420px;">
         <div class="modal-head"><h2>🔬 과학 보너스 퀴즈!</h2></div>
         <div class="modal-body" style="text-align:center;">
-            <div id="quiz-timer"><div id="quiz-timer-fill"></div></div>
-            <div id="quiz-timer-txt"></div>
+            <div id="quiz-timer-box">
+                <div id="quiz-timer-num">10</div>
+                <div id="quiz-timer"><div id="quiz-timer-fill"></div></div>
+            </div>
             <div id="quiz-question" style="font-size:14px; line-height:1.6; color:#f0e6ff; margin-bottom:14px;"></div>
             <div id="quiz-options"></div>
             <div id="quiz-feedback" style="font-weight:bold; margin:10px 0; min-height:20px; font-size:13px;"></div>
-            <button class="big-btn" id="quiz-continue-btn" style="display:none;" onclick="afterQuiz()">계속하기</button>
         </div>
     </div>
 </div>
@@ -5148,10 +5151,10 @@ function clearLines() {
     return cleared;
 }
 
-// 퀴즈 제한 시간(초)과 결과 확인 후 자동으로 계속하기까지의 시간(초)
-const QUIZ_LIMIT_SEC = 15;
-const QUIZ_AUTO_CONTINUE_SEC = 3;
-let quizTick = null, quizAnswered = true;
+// 퀴즈 제한 시간(초)과 정답을 보여준 뒤 게임으로 돌아가기까지의 시간(초)
+const QUIZ_LIMIT_SEC = 10;
+const QUIZ_RESULT_SEC = 1.5;
+let quizTick = null, quizAnswered = true, quizBarAnim = null;
 
 function stopQuizTimer() {
     if (quizTick) { clearInterval(quizTick); quizTick = null; }
@@ -5180,7 +5183,6 @@ function triggerQuiz() {
     currentQuiz = shuffledQuizBank[currentQuizIndex++];
     document.getElementById('quiz-question').innerText = currentQuiz.q;
     document.getElementById('quiz-feedback').innerText = '';
-    document.getElementById('quiz-continue-btn').style.display = 'none';
     const optDiv = document.getElementById('quiz-options');
     optDiv.innerHTML = '';
     currentQuiz.opts.forEach((opt, i) => {
@@ -5192,10 +5194,14 @@ function triggerQuiz() {
     document.getElementById('quiz-overlay').classList.add('active');
 
     quizAnswered = false;
+    // 막대는 화면 주사율에 맞춰 끊김 없이 줄어듦 (시간 판정은 아래 카운트다운이 담당)
+    if (quizBarAnim) quizBarAnim.cancel();
+    quizBarAnim = document.getElementById('quiz-timer-fill').animate(
+        [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+        { duration: QUIZ_LIMIT_SEC * 1000, easing: 'linear', fill: 'forwards' });
     startQuizCountdown(QUIZ_LIMIT_SEC, left => {
-        document.getElementById('quiz-timer-fill').style.width = (left / (QUIZ_LIMIT_SEC * 10)) + '%';
-        document.getElementById('quiz-timer').classList.toggle('urgent', left <= 5000);
-        document.getElementById('quiz-timer-txt').innerText = `⏱️ 남은 시간 ${Math.ceil(left / 1000)}초`;
+        document.getElementById('quiz-timer-box').classList.toggle('urgent', left <= 3000);
+        document.getElementById('quiz-timer-num').innerText = Math.ceil(left / 1000);
     }, () => answerQuiz(-1)); // -1: 시간 초과
 }
 
@@ -5203,6 +5209,7 @@ function answerQuiz(i) {
     if (quizAnswered || gameOver) return;
     quizAnswered = true;
     stopQuizTimer();
+    if (quizBarAnim) quizBarAnim.pause();
     const correct = i === currentQuiz.answer;
     clientState.quizTotal++;
     matchQuizTotal++;
@@ -5234,18 +5241,13 @@ function answerQuiz(i) {
     }
     saveClientState();
     updateHud();
-    const continueBtn = document.getElementById('quiz-continue-btn');
-    continueBtn.style.display = 'inline-block';
     if (gameOver) return;
-    startQuizCountdown(QUIZ_AUTO_CONTINUE_SEC, left => {
-        continueBtn.innerText = `계속하기 (${Math.ceil(left / 1000)})`;
-    }, () => afterQuiz(true));
+    startQuizCountdown(QUIZ_RESULT_SEC, () => {}, () => afterQuiz());
 }
 
-function afterQuiz(auto = false) {
+function afterQuiz() {
     stopQuizTimer();
     if (!document.getElementById('quiz-overlay').classList.contains('active')) return;
-    if (!auto) SFX.click(); // 자동 진행은 클릭음 없음
     document.getElementById('quiz-overlay').classList.remove('active');
     linesSinceQuiz = 0;
     resetQuizTimer();
