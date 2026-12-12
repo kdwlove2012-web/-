@@ -2447,6 +2447,14 @@ const DEFAULT_STATE = {
     dailyMission: { date: '', linesToday: 0, quizCorrectToday: 0, claimedLines: false, claimedQuiz: false }
 };
 
+// 개발자 계정: 이 닉네임이면 항상 챌린저(아래 LP 이상)로 고정. 필요하면 닉네임을 추가/수정
+const DEV_NICKNAMES = ['개발자'];
+const DEV_LP = 1500;
+function isDevNick(name) { return DEV_NICKNAMES.includes(String(name || '').trim()); }
+function applyDevRank(state) {
+    if (isDevNick(state.nickname) && (state.rankedLp || 0) < DEV_LP) state.rankedLp = DEV_LP;
+}
+
 function loadClientState() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -2494,6 +2502,7 @@ function loadClientState() {
         if (merged.dailyMission.date !== today) {
             merged.dailyMission = { date: today, linesToday: 0, quizCorrectToday: 0, claimedLines: false, claimedQuiz: false };
         }
+        applyDevRank(merged);
         return merged;
     } catch {
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -2502,6 +2511,7 @@ function loadClientState() {
 
 let clientState = loadClientState();
 function saveClientState() {
+    applyDevRank(clientState);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clientState)); } catch {}
     if (window.Leaderboard) window.Leaderboard.scheduleSync();
 }
@@ -4416,6 +4426,7 @@ const PvP = (() => {
                     : `${lpDelta} LP`;
             }
 
+            if (isDevNick(clientState.nickname)) newLp = Math.max(newLp, DEV_LP); // 개발자는 강등 없음
             clientState.rankedLp = newLp;
             const newTierIdx = getTierIndexByLp(newLp);
             const prevTier = TIERS[prevTierIdx];
@@ -4806,6 +4817,7 @@ const PvP = (() => {
                 const stakes = calculateRankedStakes(clientState.rankedLp, oppTierIdx);
                 const prevTier = TIERS[stakes.myTierIdx];
                 clientState.rankedLp = stakes.loseTargetLp;
+                applyDevRank(clientState); // 개발자는 강등 없음
                 clientState.rankedLosses = (clientState.rankedLosses || 0) + 1;
                 const newTier = TIERS[getTierIndexByLp(clientState.rankedLp)];
                 const demoted = newTier.id !== prevTier.id;
